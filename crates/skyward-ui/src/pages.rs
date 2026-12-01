@@ -2111,12 +2111,23 @@ pub fn clock(cx: &Ctx) -> Frame {
             // its minute, so while it is on its way the band drawn again a
             // frame at a time takes in the bar as well as the count; once
             // it lands the count alone moves.
-            // The hand and the count both change while the timer runs, so
-            // the band drawn again a frame at a time has to reach the top of
-            // the dial as well. Drawing the reading alone would leave the
-            // hand standing wherever it was when the band was first taken.
+            // The hand and the count are the two things here that go on
+            // changing while nothing is touched. One band from the dial's
+            // top down past the reading covers both, so each frame lays the
+            // cached face down once, turns the hand and sets the count.
+            //
+            // Before a length is set neither of them moves: the ruler is the
+            // only thing going, and it sits below both. Drawing that band for
+            // its sake alone costs what the whole page costs, so it is cut
+            // down to the bar until the timer starts or a reset turns the
+            // hand.
             let dial_top = m.dp(DIAL_CY - DIAL_D / 2.0 - DIAL_FACE_PAD).max(0.0);
-            let (mut top, mut bottom) = (dial_top, (read_cy + px).min(m.h as f32));
+            let turning = clock.running() || clock.timer_hand.moving(cx.now);
+            let (mut top, mut bottom) = if turning {
+                (dial_top, (read_cy + px).min(m.h as f32))
+            } else {
+                (ruler_cy, ruler_cy)
+            };
             if clock.ruler_moving(cx.now) {
                 top = top.min(ruler_cy - rh / 2.0 - m.dp(2.0));
                 bottom = bottom.max(ruler_cy + rh / 2.0 + m.dp(2.0));

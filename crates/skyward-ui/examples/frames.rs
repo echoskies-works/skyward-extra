@@ -16,9 +16,9 @@ const FRAME_US: u64 = 8333;
 const BUDGET_MS: f64 = 5.5;
 
 /// The moves timed, each from the page it starts on.
-const MOVES: [&str; 17] = [
+const MOVES: [&str; 18] = [
     "press", "open", "drag", "fold", "fling", "back", "zoom", "pull", "search", "about", "files",
-    "dark", "charge", "renders", "shade", "lock", "power",
+    "dark", "charge", "renders", "shade", "lock", "power", "ruler",
 ];
 
 /// Times what the UI draws: whole pages rendered, and every frame of the
@@ -235,6 +235,43 @@ fn run(name: &str, f: &Fonts, i: &DeviceInfo, quiet: bool) {
             p.press(Key::Power);
             p.run(900);
             p.report("the page going black as the phone leaves");
+        }
+        "ruler" => {
+            // The timer's ruler: flicked and let roll on until it comes onto
+            // a minute, carried home by a reset, then pulled by hand. The
+            // whole scale is drawn again each frame of all three.
+            let mut p = Panel::new(Screen::Clock, f, i, quiet);
+            // The two faces are swapped by pulling the page sideways, and the
+            // ruler is only on the second of them.
+            p.touch(Touch::Down(900.0, 1600.0));
+            for k in 1..=8u64 {
+                p.touch(Touch::Move(900.0 - 100.0 * k as f32, 1600.0 + (k % 2) as f32));
+                p.frame();
+            }
+            p.touch(Touch::Up);
+            p.run(500);
+            p.skip();
+            let ruler = p
+                .app
+                .frame(f, i)
+                .clock_ruler
+                .expect("the timer is on screen and offers its ruler");
+            let (cx, cy) = ruler.centre();
+            // One minute is 24 dp of scale, and this panel is 3.5 px a dp.
+            let minute = 84.0;
+            p.fling_x(cx, cx - 700.0, cy);
+            // The roll, caught while it is still going: the timer starts when
+            // the scale lands, and from then on the count is what moves.
+            p.run(300);
+            p.report("the ruler rolling on after a flick");
+            p.run(1700);
+            p.report("the ruler coming onto its minute and the count starting");
+            p.tap(Action::ClockReset);
+            p.run(800);
+            p.report("the ruler carried home by a reset");
+            p.drag_x(cx, cx - 4.0 * minute, cy, 400);
+            p.run(400);
+            p.report("the ruler pulled four minutes by hand, and settling");
         }
         _ => panic!("no move named {name}; the moves are {MOVES:?}"),
     }
@@ -455,6 +492,33 @@ impl<'a> Panel<'a> {
                 700.0 + (k % 2) as f32,
                 y0 + (y1 - y0) * k as f32 / 12.0,
             ));
+            self.frame();
+        }
+        self.touch(Touch::Up);
+    }
+
+    /// A finger dragging sideways along `y` from `x0` to `x1` over `ms`,
+    /// resting before it lifts so nothing is thrown on.
+    fn drag_x(&mut self, x0: f32, x1: f32, y: f32, ms: u64) {
+        self.touch(Touch::Down(x0, y));
+        let steps = ms * 1000 / FRAME_US;
+        for k in 1..=steps {
+            let step = x0 + (x1 - x0) * k as f32 / steps as f32;
+            self.touch(Touch::Move(step, y + (k % 2) as f32));
+            self.frame();
+        }
+        self.run(120);
+        self.touch(Touch::Up);
+        self.run(50);
+    }
+
+    /// A finger flicking sideways along `y` from `x0` to `x1` in a tenth of a
+    /// second.
+    fn fling_x(&mut self, x0: f32, x1: f32, y: f32) {
+        self.touch(Touch::Down(x0, y));
+        for k in 1..=12u64 {
+            let step = x0 + (x1 - x0) * k as f32 / 12.0;
+            self.touch(Touch::Move(step, y + (k % 2) as f32));
             self.frame();
         }
         self.touch(Touch::Up);

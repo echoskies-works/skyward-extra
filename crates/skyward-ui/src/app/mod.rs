@@ -2533,7 +2533,17 @@ impl App {
                 self.state.clock.settle_ruler(direction, now);
                 self.refresh();
             } else if crossed > 0 {
-                self.refresh();
+                // Only the scale changes under a rolling ruler, and the page
+                // says where it lies: drawing those rows again keeps the
+                // dial and the reading, which cost as much as the page, out
+                // of it.
+                match self.frame.as_ref().and_then(|fr| fr.clock_ruler) {
+                    Some(r) => {
+                        let pad = 2.0 * self.px_per_dp;
+                        self.refresh_rows((r.y - pad).max(0.0) as u32, (r.y + r.h + pad) as u32);
+                    }
+                    None => self.refresh(),
+                }
             }
         }
         if let Some((glide, pitch, scrolled)) = self.glide {

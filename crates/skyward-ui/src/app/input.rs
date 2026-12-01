@@ -399,7 +399,16 @@ impl App {
                         std::cmp::Ordering::Equal => direction,
                     };
                     self.drag = Drag::Ruler { last_x: x, direction };
-                    self.refresh();
+                    // The scale is the only thing that changes under the
+                    // finger, so its rows are the ones drawn again; the dial
+                    // and the reading above them cost as much as the page.
+                    match self.frame.as_ref().and_then(|fr| fr.clock_ruler) {
+                        Some(r) => {
+                            let pad = 2.0 * self.px_per_dp;
+                            self.refresh_rows((r.y - pad).max(0.0) as u32, (r.y + r.h + pad) as u32);
+                        }
+                        None => self.refresh(),
+                    }
                 }
                 Drag::Edge { start, from_left, armed, cy, .. } => {
                     let travel = if from_left { x - start } else { start - x };
