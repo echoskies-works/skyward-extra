@@ -219,9 +219,18 @@ impl App {
         self.display_on = false;
         self.power_menu = None;
         self.power_blur = None;
-        // The panel comes back on behind the lock, whatever it showed: the
-        // page under it is kept as it was left, and lit again as it was.
-        self.lock_now();
+        // Whatever the panel was showing fades out as it is: a lock already
+        // up goes dark with the page under it, and one that was not up is not
+        // raised now — under the dark it would flash up over the page on the
+        // way out, which reads as the lock arriving and then the screen
+        // going, the wrong way round. Lighting the panel puts it up again.
+        // What the finger had pushed it to comes back to rest, and the volume
+        // panel, which belongs to the page below the lock, goes with the
+        // light.
+        if let Some(lock) = self.lock.as_mut() {
+            lock.stand();
+        }
+        self.volume_bar = None;
         self.bright = full_brightness();
         match std::mem::replace(&mut self.drag, Drag::Idle) {
             Drag::Confirm { .. } => {

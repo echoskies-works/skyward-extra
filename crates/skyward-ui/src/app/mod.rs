@@ -2088,7 +2088,7 @@ impl App {
         self.sheet.as_ref().is_some_and(|s| s.moving(now))
             || self.power_menu.as_ref().is_some_and(|m| now <= m.since + dialog::RISE_MS)
             || self.power_exit.as_ref().is_some_and(|e| !e.fired)
-            || self.lock.as_ref().is_some_and(|l| l.spring.is_some())
+            || self.lock.as_ref().is_some_and(|l| l.slide.is_some())
             || self.shade_moving(now)
             // A card standing over the page shows, holds and goes by its own
             // clock: it is drawn frame after frame until it has gone.

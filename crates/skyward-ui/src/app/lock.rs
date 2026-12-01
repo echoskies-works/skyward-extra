@@ -39,7 +39,10 @@ const LOCK_KEEP: f32 = 0.18;
 const LOCK_FLING: f32 = 1.2;
 /// How long the lock takes to go away once the finger lifts: slow enough
 /// that the clock and the words are seen leaving the screen, rather than
-/// gone before the eye has followed them.
+/// gone before the eye has followed them. It is the time the lock takes
+/// whatever the finger was doing when it let go — a flick is not finished
+/// off quicker than a light push, and the tail of it is not cut short just
+/// because the lock was handed over most of the way up.
 const LOCK_AWAY: f32 = 0.52;
 /// How long it takes to come back down when the finger let go short of the
 /// mark. Quicker than going away: coming back reads as undoing a move, not
@@ -68,6 +71,25 @@ const LOCK_SOFT_DARK: Rgba = Rgba::rgb(96, 96, 96);
 /// the card.
 const LOCK_LOW_AT: u8 = battery::BATTERY_LEVELS[0];
 
+/// The lock carried to where the swipe said: where it stood when the finger
+/// let go, when that was, and how long the whole of it takes. It is a time
+/// rather than a spring so that the pace is the same however hard the finger
+/// was moving — a spring thrown at the screen's height runs out from under
+/// the thumb, and the swipe that throws it hardest is the one that looks
+/// most hurried.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Slide {
+    /// How far up the lock stood when the slide began, in pixels.
+    from: f32,
+    /// When the finger let go.
+    since: u64,
+    /// How long the slide takes, in milliseconds. Its share of the screen is
+    /// what `from` and `to` say; this is the same for every slide of its
+    /// kind, so a short tail takes as long as a long one rather than
+    /// finishing in a flash.
+    span: u64,
+}
+
 /// The lock, once it is up: how far up it has been pushed, and where it is
 /// going now that the finger has lifted.
 pub(super) struct Lock {
@@ -78,8 +100,8 @@ pub(super) struct Lock {
     /// Where it comes to rest: nought back down, the screen's height away,
     /// the page under it left as it was.
     pub(super) to: f32,
-    /// The spring carrying it once the finger has gone.
-    pub(super) spring: Option<Spring>,
+    /// The slide carrying it once the finger has gone.
+    pub(super) slide: Option<Slide>,
     /// The lock drawn whole — the wallpaper, the veil, the clock and the
     /// words — moved up over the page as the finger drags it.
     pub(super) sheet: Option<Canvas>,
@@ -87,7 +109,15 @@ pub(super) struct Lock {
 
 impl Lock {
     fn new() -> Lock {
-        Lock { away: 0.0, to: 0.0, spring: None, sheet: None }
+        Lock { away: 0.0, to: 0.0, slide: None, sheet: None }
+    }
+
+    /// Put the lock back where it stands: the panel is going dark with it
+    /// half pushed up, and a lock left part way is not what lights again.
+    pub(super) fn stand(&mut self) {
+        self.away = 0.0;
+        self.to = 0.0;
+        self.slide = None;
     }
 }
 
@@ -130,14 +160,11 @@ impl App {
     /// also a whole screen's worth of mixing saved on every frame of the
     /// swipe.
     pub(super) fn compose_lock(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, today: &str) {
-        // While the panel is going dark, the page is what dims: the lock is
-        // what lighting it again shows, not something that comes up under
-        // the dark. Drawn here it flashed over the page on the way out and
-        // went black with it — the lock arriving, then the screen going,
-        // which is the wrong way round.
-        if !self.display_on {
-            return;
-        }
+        // A lock standing when the panel goes dark goes dark with it: it is
+        // what was on the screen, and the screen fading to black on a page
+        // nobody was looking at read as the lock being put away and the page
+        // shown in its place. No lock is raised on the way out — `sleep`
+        // leaves the one that was up, so what fades here is what was there.
         if self.lock.as_ref().is_some_and(|l| l.sheet.is_none()) {
             let sheet = self.lock_sheet(f, info, clock, today);
             if let Some(lock) = self.lock.as_mut() {
@@ -242,9 +269,9 @@ impl App {
                 self.tracker.add(now, y);
                 self.drag = Drag::Lock { from: y };
                 if let Some(lock) = self.lock.as_mut() {
-                    // A lock still springing back is taken hold of where it
+                    // A lock still being carried is taken hold of where it
                     // is, rather than jumping to the finger.
-                    lock.spring = None;
+                    lock.slide = None;
                 }
             }
             Touch::Move(_, y) => {
@@ -261,14 +288,20 @@ impl App {
             Touch::Up => {
                 let Drag::Lock { .. } = self.drag else { return Vec::new() };
                 // The tracker reads y, which grows down the screen; up is the
-                // way the lock goes, so the sign turns over.
+                // way the lock goes, so the sign turns over. It says whether
+                // the push was meant, and nothing else: how fast the lock
+                // travels from here is the screen's pace, not the finger's.
                 let speed = -self.tracker.velocity(now);
                 let Some(lock) = self.lock.as_mut() else { return Vec::new() };
                 let away = lock.away >= reach * LOCK_KEEP || speed >= reach * LOCK_FLING;
                 let to = if away { reach } else { 0.0 };
-                lock.to = to;
                 let period = if away { LOCK_AWAY } else { LOCK_BACK };
-                lock.spring = Some(Spring::new(now, lock.away - to, speed, period));
+                lock.to = to;
+                lock.slide = Some(Slide {
+                    from: lock.away,
+                    since: now,
+                    span: (period * 1000.0).round() as u64,
+                });
                 self.drag = Drag::Idle;
                 self.dirty = true;
             }
@@ -282,16 +315,15 @@ impl App {
         let fx = Vec::new();
         let reach = self.h as f32;
         let Some(lock) = self.lock.as_mut() else { return fx };
-        let Some(spring) = lock.spring else { return fx };
-        let (off, settled) = spring.at(now);
-        lock.away = (lock.to + off).clamp(0.0, reach);
+        let Some(slide) = lock.slide else { return fx };
+        // Eased out, so the lock leaves at its own pace and comes to rest
+        // where the swipe said rather than stopping dead against it.
+        let t = now.saturating_sub(slide.since) as f32 / slide.span as f32;
+        let t = t.min(1.0);
+        let eased = 1.0 - (1.0 - t).powi(3);
+        lock.away = slide.from + (lock.to - slide.from) * eased;
         self.dirty = true;
-        // A spring that overshot and was held at the end has nothing left to
-        // show. It can still read as unsettled by a fraction of a pixel, and
-        // a lock left standing at the screen's height goes on taking every
-        // touch while the page under it stands whole: the screen looks open
-        // and nothing answers. Where it has arrived, it has arrived.
-        if !settled && (lock.away - lock.to).abs() >= 0.5 {
+        if t < 1.0 {
             return fx;
         }
         if lock.to >= reach * 0.5 {
@@ -302,7 +334,7 @@ impl App {
         }
         let lock = self.lock.as_mut().expect("the lock is under way");
         lock.away = 0.0;
-        lock.spring = None;
+        lock.slide = None;
         fx
     }
 
@@ -445,7 +477,7 @@ mod tests {
         // what it lights onto.
         app.wake(0);
         app.lock_now();
-        assert!(app.locked(), "the panel going dark leaves the lock behind it");
+        assert!(app.locked(), "the panel lit onto the lock, and it stays on it");
         app.touch(Touch::Down(200.0, 700.0), &f, 0);
         app.touch(Touch::Move(200.0, 700.0 - 800.0 * 0.30), &f, 0);
         app.touch(Touch::Up, &f, 0);
@@ -468,20 +500,47 @@ mod tests {
         assert!(app.locked(), "let go short of the mark, the lock stays");
     }
 
-    /// The panel going dark dims the page, and the lock stays out of sight
-    /// until it lights again: drawn under the dark it flashed up over the
-    /// page on the way out and went black with it, which read as the lock
-    /// arriving and then the screen going, the wrong way round.
+    /// The panel going dark dims what was on it, and what was on it is not
+    /// changed by the going: a page goes dark as a page, and no lock is
+    /// raised over it on the way out — that flashed up over the page and
+    /// went black with it, which read as the lock arriving and then the
+    /// screen going, the wrong way round.
     #[test]
-    fn the_lock_keeps_out_of_sight_while_the_panel_goes_dark() {
+    fn no_lock_is_raised_over_a_page_as_the_panel_goes_dark() {
         let f = crate::font::bundled();
         let i = crate::app::testing::info();
         let mut app = App::new(Screen::Desktop, 400, 800, 2.0);
+        app.set_lock_wallpaper(Canvas::filled(400, 800, Rgba::rgb(20, 20, 20)));
         app.sleep(0);
+        assert!(app.lock.is_none(), "no lock is put up under the dark");
+        // Nor does drawing the frame under the dark raise one.
         let mut out = Canvas::new(400, 800);
-        app.compose(&mut out, &f, &i, "21:40", "11月18日 周二", 10);
-        let lock = app.lock.as_ref().expect("the lock is what waits behind the dark");
-        assert!(lock.sheet.is_none(), "and nothing of it is drawn under the dark");
+        app.compose(&mut out, &f, &i, "21:40", "11月18日 周二", 300);
+        assert!(app.lock.is_none(), "and none is drawn over the page on its way out");
+    }
+
+    /// A lock already up when the panel is turned off goes dark with the
+    /// page under it, rather than being taken away to show that page as the
+    /// screen fades — which read as the lock vanishing, the desktop showing
+    /// through, and the picture going out over it.
+    #[test]
+    fn a_lock_up_when_the_panel_goes_dark_is_what_fades_out() {
+        let f = crate::font::bundled();
+        let i = crate::app::testing::info();
+        let mut app = App::new(Screen::Desktop, 400, 800, 2.0);
+        app.set_lock_wallpaper(Canvas::filled(400, 800, Rgba::rgb(20, 20, 20)));
+        app.sleep(0);
+        app.wake(10);
+        app.lock_now();
+        // The power key again, a while after the panel lit.
+        app.key(Key::Power, 900);
+        app.key_up(Key::Power, 900);
+        assert!(!app.display_on(), "the panel is on its way out");
+        assert!(app.locked(), "and the lock is still what is on it");
+        let mut out = Canvas::new(400, 800);
+        app.compose(&mut out, &f, &i, "21:40", "11月18日 周二", 910);
+        assert!(app.lock.as_ref().is_some_and(|l| l.sheet.is_some()), "the lock is drawn as it fades");
+        assert!(out.data[0] < 60, "and its own wallpaper is what the eye sees go, got {}", out.data[0]);
     }
 
     /// Lighting the panel after a power-key sleep shows the lock coming up
@@ -547,6 +606,53 @@ mod tests {
         assert!(!app.locked(), "a flick means it, short of the mark or not");
     }
 
+    /// The lock is carried at the screen's own pace, not the finger's: let go
+    /// of a flick and a light push alike, both are the same share of the way
+    /// at the same moment, and both have landed at the end of it. Thrown by
+    /// the finger, the flick bolted to the top and was gone.
+    #[test]
+    fn a_flick_and_a_light_push_are_carried_at_the_same_pace() {
+        let f = crate::font::bundled();
+        // How far along its slide the lock is, from where it was let go to
+        // where it is going.
+        fn along(app: &App) -> f32 {
+            let lock = app.lock.as_ref().expect("the lock is on its way");
+            let slide = lock.slide.expect("it is being carried");
+            (lock.away - slide.from) / (lock.to - slide.from)
+        }
+        let mut app = App::new(Screen::Desktop, 400, 800, 2.0);
+        app.sleep(0);
+        app.wake(0);
+        app.lock_now();
+        // A flick: eighty pixels in sixteen milliseconds, a tenth of the
+        // screen, thrown at five thousand pixels a second.
+        app.touch(Touch::Down(200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(200.0, 620.0), &f, 16);
+        app.touch(Touch::Up, &f, 16);
+
+        let mut slow = App::new(Screen::Desktop, 400, 800, 2.0);
+        slow.sleep(0);
+        slow.wake(0);
+        slow.lock_now();
+        // A push of six hundred pixels, taken slowly and let go at rest.
+        slow.touch(Touch::Down(200.0, 780.0), &f, 0);
+        slow.touch(Touch::Move(200.0, 740.0), &f, 100);
+        slow.touch(Touch::Move(200.0, 620.0), &f, 200);
+        slow.touch(Touch::Move(200.0, 180.0), &f, 300);
+        slow.touch(Touch::Up, &f, 400);
+
+        // A quarter of the way through the slide, whichever finger threw it.
+        let quarter = (LOCK_AWAY * 1000.0) as u64 / 4;
+        app.tick(16 + quarter);
+        slow.tick(400 + quarter);
+        let (a, b) = (along(&app), along(&slow));
+        assert!((a - 0.578).abs() < 0.01, "the flick is {a} of the way");
+        assert!((a - b).abs() < 0.01, "and the slow push is {b}, beside it");
+        app.tick(16 + (LOCK_AWAY * 1000.0) as u64);
+        slow.tick(400 + (LOCK_AWAY * 1000.0) as u64);
+        assert!(!app.locked() && !slow.locked(), "both land at the end of it");
+    }
+
     /// A slow push that stops short is not a flick, however far it came: the
     /// finger was at rest when it lifted, and the lock goes back down.
     #[test]
@@ -564,10 +670,10 @@ mod tests {
         assert!(app.locked(), "a still finger is not a flick");
     }
 
-    /// A push thrown off in an instant overshoots and is held at the screen's
-    /// height. The spring can go on reading as unsettled by a fraction of a
-    /// pixel, and a lock left standing there takes every touch while the page
-    /// under it stands whole: the screen looks open and nothing answers.
+    /// A push thrown off in an instant is carried to the top and taken away,
+    /// not left standing there by a fraction of a pixel. A lock left at the
+    /// screen's height goes on taking every touch while the page under it
+    /// stands whole: the screen looks open and nothing answers.
     #[test]
     fn a_quick_push_leaves_the_page_open_to_the_finger() {
         use crate::app::testing::{info, spot, unlock};
@@ -590,12 +696,12 @@ mod tests {
         assert_eq!(app.screen(), Screen::Settings, "and the page under it takes a finger");
     }
 
-    /// Let go and the spring carries the lock where the swipe said, a frame
-    /// at a time. Woken only when the spring was due to land, the panel drew
-    /// the lock under the finger and then the page: the motion in between
-    /// never reached the glass.
+    /// Let go and the lock is carried where the swipe said, a frame at a
+    /// time. Woken only when the motion was due to land, the panel drew the
+    /// lock under the finger and then the page: the motion in between never
+    /// reached the glass.
     #[test]
-    fn the_lock_asks_for_frames_while_its_spring_carries_it() {
+    fn the_lock_asks_for_frames_while_it_is_carried_where_the_swipe_said() {
         let f = crate::font::bundled();
         let mut app = App::new(Screen::Desktop, 400, 800, 2.0);
         app.sleep(0);
@@ -604,7 +710,7 @@ mod tests {
         app.touch(Touch::Down(200.0, 700.0), &f, 0);
         app.touch(Touch::Move(200.0, 700.0 - 800.0 * 0.30), &f, 0);
         app.touch(Touch::Up, &f, 0);
-        assert_eq!(app.deadline(0), Some(0), "the spring is carried a frame at a time");
+        assert_eq!(app.deadline(0), Some(0), "the slide is carried a frame at a time");
         let _ = app.take_dirty();
         app.tick(8);
         assert!(app.take_dirty(), "and each frame of it is drawn");
