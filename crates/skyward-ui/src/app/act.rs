@@ -220,6 +220,8 @@ impl App {
                 let minutes = minutes.clamp(CLOCK_LEAST, CLOCK_MOST);
                 let clock = &mut self.state.clock;
                 clock.ruler = minutes as u32 * RULER_UNITS;
+                clock.ruler_slide = None;
+                clock.ruler_land = None;
                 clock.span = minutes * 60_000;
                 if clock.left_since.is_none() {
                     clock.left = clock.span;

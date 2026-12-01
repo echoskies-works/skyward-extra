@@ -1049,6 +1049,11 @@ const LONG_PRESS_MS: u64 = 400;
 const MIN_FLING_DP: f32 = 50.0;
 /// The fastest a page starts gliding, in dp per second.
 const MAX_FLING_DP: f32 = 8000.0;
+/// The fastest the timer's ruler starts rolling, in dp per second. A scale
+/// is much shorter than a page — three hours is 4320 dp — so the page's own
+/// cap would throw a flick clean across it: at this one a hard throw
+/// carries about ten minutes.
+const MAX_RULER_FLING_DP: f32 = 1200.0;
 /// A glide running into a page's end faster than this, in dp per second,
 /// swings out on the slower spring.
 const HARD_BOUNCE_DP: f32 = 1667.0;
@@ -1599,6 +1604,9 @@ pub struct App {
     tracker: Tracker,
     /// The page gliding on after a flick.
     fling: Option<Fling>,
+    /// The timer's ruler gliding on after a flick: the glide, in the
+    /// scale's thousandths of a minute, and which way it was thrown.
+    ruler_fling: Option<(Fling, i32)>,
     /// A terminal's screen or the editor's text gliding on after a flick:
     /// the glide, a row's height, and how many rows it has scrolled so far.
     glide: Option<(Fling, f32, isize)>,
@@ -1824,6 +1832,7 @@ impl App {
             drag: Drag::Idle,
             tracker: Tracker::default(),
             fling: None,
+            ruler_fling: None,
             glide: None,
             pull: 0.0,
             bounce: None,
@@ -1977,6 +1986,7 @@ impl App {
             matches!(self.button, Some((_, Press::Slide { .. }))) && self.state.confirm < 1.0;
         let moving = self.display_on
             && (self.fling.is_some()
+                || self.ruler_fling.is_some()
                 || self.glide.is_some()
                 || self.bounce.is_some()
                 || self.seek.is_some()
@@ -2046,7 +2056,7 @@ impl App {
         // only at the one-second fallback and the hand jumped to its end.
         // The timer's hand has its own sweep home for the same reason.
         let busy = self.state.clock.running()
-            || self.state.clock.ruler_sweeping(now)
+            || self.state.clock.ruler_moving(now)
             || self.state.clock.hand.moving(now)
             || self.state.clock.timer_hand.moving(now);
         let ticking = (self.display_on && busy).then(|| now + clock::step(&self.state.clock, now));
@@ -2412,16 +2422,26 @@ impl App {
             self.dirty = true;
         }
         // A reset sweep ends on its own: once the hand lands, give its
-        // angle back to the count and start fading it to charcoal.
+        // angle back to the count and start fading it to charcoal. The
+        // ruler's own slide ends the same way, and the moment it lands the
+        // scale gives its place back to the reading — the whole page is
+        // drawn then, since a band of rows would leave the bar standing
+        // where it was.
         self.state.clock.settle_hand(now);
         self.state.clock.settle_timer_hand(now);
+        let waiting = self.state.clock.span > 0 && self.state.clock.left_since.is_none();
         self.state.clock.land_ruler(now);
+        if waiting && self.state.clock.left_since.is_some() {
+            self.refresh();
+        }
         // The clock's counts go on of their own accord: while either goes,
         // the rows the reading is drawn in are drawn again each frame so the
         // reading follows. The hand's own sweep and fade need the same
-        // frames, so the dial keeps up. A timer reaching its end stops there
-        // with a tap of the motor.
+        // frames, so the dial keeps up, and so does the ruler while it is
+        // being carried onto a minute or home on a reset. A timer reaching
+        // its end stops there with a tap of the motor.
         if self.state.clock.running()
+            || self.state.clock.ruler_moving(now)
             || self.state.clock.hand.moving(now)
             || self.state.clock.timer_hand.moving(now)
         {
@@ -2491,6 +2511,29 @@ impl App {
             } else if done {
                 self.fling = None;
                 self.settle_fold(now);
+            }
+        }
+        if let Some((fling, direction)) = self.ruler_fling {
+            // The timer's ruler carries on after a flick the way a page
+            // does, and in the same shape: its own glide, counted in the
+            // scale's thousandths rather than in pixels. Each whole minute
+            // it passes taps the motor, as one dragged past does, and when
+            // it comes to rest the scale settles onto a minute from there.
+            let (value, done) = fling.at(now);
+            let most = (clock::CLOCK_MOST * u64::from(clock::RULER_UNITS)) as f32;
+            let held = value.clamp(0.0, most);
+            let crossed = self.state.clock.drag_ruler((held - self.state.clock.ruler as f32).round() as i32);
+            if crossed > 0 && self.state.vibrate {
+                for _ in 0..crossed {
+                    fx.push(Effect::Haptic);
+                }
+            }
+            if done || (held - value).abs() > 0.5 {
+                self.ruler_fling = None;
+                self.state.clock.settle_ruler(direction, now);
+                self.refresh();
+            } else if crossed > 0 {
+                self.refresh();
             }
         }
         if let Some((glide, pitch, scrolled)) = self.glide {

@@ -49,6 +49,11 @@ pub const HAND_REWIND_MS: u64 = 320;
 /// How long a reset takes to carry the timer's ruler home: the same sweep
 /// the hand makes, so the two faces settle at one pace.
 pub const RULER_REWIND_MS: u64 = HAND_REWIND_MS;
+/// How long the scale takes to come onto the whole minute a finger let it
+/// go towards. The most it ever travels is one minute, so this is a short
+/// glide rather than the reset's whole sweep; the count it sets starts
+/// when it lands, not when the finger lifts.
+pub const RULER_SNAP_MS: u64 = 200;
 pub const HAND_TINT_MS: u64 = 220;
 
 /// The second hand's own motion, separate from the count it shows. Its
@@ -158,12 +163,24 @@ pub(super) fn step(clock: &Clock, now: u64) -> u64 {
         // thing a hand must not do. The price is the stopwatch's own: the
         // dial's band is taken again each frame while the count runs.
         ClockFace::Timer
-            if clock.left_since.is_some() || clock.timer_hand.moving(now) || clock.ruler_sweeping(now) =>
+            if clock.left_since.is_some() || clock.timer_hand.moving(now) || clock.ruler_moving(now) =>
         {
             CLOCK_STEP_MS
         }
         _ => 1_000,
     }
+}
+
+/// The scale being carried from one reading to another over time, in
+/// thousandths of a minute: a reset running it home, or a finger's let-go
+/// taking it onto the whole minute it was headed for. Kept in whole
+/// numbers so the clock stays comparable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RulerSlide {
+    pub from: u32,
+    pub to: u32,
+    pub since: u64,
+    pub span_ms: u64,
 }
 
 /// The clock's own state, as its page last left it. The readings are not
@@ -197,10 +214,12 @@ pub struct Clock {
     /// Where the ruler stands, in thousandths of a minute. It moves under
     /// the finger and settles on a whole minute.
     pub ruler: u32,
-    /// Where a reset's sweep of the ruler began, in thousandths of a minute,
-    /// and when: `None` while the ruler stands where it was left.
-    pub ruler_from: Option<u32>,
-    pub ruler_since: u64,
+    /// Where the scale is being drawn on its way to another reading, and
+    /// when it set off: `None` while the ruler stands where it was left.
+    pub ruler_slide: Option<RulerSlide>,
+    /// When a slide onto a whole minute lands, and the count it sets may
+    /// start: `None` when nothing is waiting on one.
+    pub ruler_land: Option<u64>,
     /// A timer held at pause stays held when the ruler is moved; a timer
     /// merely unset or run out starts when a minute is chosen.
     pub timer_paused: bool,
@@ -220,8 +239,8 @@ impl Default for Clock {
             left: CLOCK_SPAN,
             left_since: None,
             ruler: 0,
-            ruler_from: None,
-            ruler_since: 0,
+            ruler_slide: None,
+            ruler_land: None,
             timer_paused: false,
         }
     }
@@ -251,42 +270,58 @@ impl Clock {
     }
 
     /// Where the ruler stands, in minutes, for drawing its marks. A reset
-    /// carries it home the way the hand is carried: the scale runs back to
-    /// zero rather than being there the next frame.
+    /// carries it home the way the hand is carried, and a finger let go
+    /// carries it onto the minute it was headed for: the scale runs there
+    /// rather than being there the next frame.
     pub fn ruler_value(&self, now: u64) -> f32 {
-        self.ruler_rewind(now).unwrap_or(self.ruler as f32) / RULER_UNITS as f32
+        self.ruler_glide(now).unwrap_or(self.ruler as f32) / RULER_UNITS as f32
     }
 
-    /// Where the ruler is on its way home, in thousandths of a minute;
-    /// `None` while it stands where it was left. Eased out, so the sweep
-    /// leaves fast and settles onto zero as the hand's does.
-    fn ruler_rewind(&self, now: u64) -> Option<f32> {
-        let from = self.ruler_from?;
-        let t = now.saturating_sub(self.ruler_since).min(RULER_REWIND_MS) as f32 / RULER_REWIND_MS as f32;
+    /// Where the scale reads at `now` while it is being carried, in
+    /// thousandths of a minute; `None` while it stands where it was left.
+    /// Eased out, so it leaves fast and settles onto its reading as the
+    /// hand's sweep does.
+    fn ruler_glide(&self, now: u64) -> Option<f32> {
+        let slide = self.ruler_slide?;
+        let t = now.saturating_sub(slide.since).min(slide.span_ms) as f32 / slide.span_ms as f32;
         let eased = 1.0 - (1.0 - t).powi(3);
-        Some(from as f32 * (1.0 - eased))
+        Some(slide.from as f32 + (slide.to as f32 - slide.from as f32) * eased)
     }
 
-    /// Whether the ruler is still on its way home, which asks for a frame at
-    /// a time until it lands.
-    pub fn ruler_sweeping(&self, now: u64) -> bool {
-        self.ruler_from.is_some() && now < self.ruler_since.saturating_add(RULER_REWIND_MS)
+    /// Whether the scale is still on its way somewhere, which asks for a
+    /// frame at a time until it lands. The frame it lands on counts: that
+    /// is the one that starts the count it was moved for.
+    pub fn ruler_moving(&self, now: u64) -> bool {
+        self.ruler_slide.is_some_and(|s| now <= s.since.saturating_add(s.span_ms))
+    }
+
+    /// Set the scale on its way to `to`, over `span_ms`, from wherever it
+    /// stands. Nothing is set off when it is already there.
+    fn slide_ruler(&mut self, to: u32, now: u64, span_ms: u64) {
+        self.ruler_slide = (self.ruler != to).then_some(RulerSlide { from: self.ruler, to, since: now, span_ms });
     }
 
     /// Begin a reset's sweep of the ruler from where it stands: the ruler
     /// itself goes back to nothing at once, and the sweep is what the scale
     /// is drawn by until it lands.
     pub fn sweep_ruler(&mut self, now: u64) {
-        self.ruler_from = Some(self.ruler);
+        self.slide_ruler(0, now, RULER_REWIND_MS);
         self.ruler = 0;
-        self.ruler_since = now;
+        self.ruler_land = None;
     }
 
-    /// The sweep has landed: the scale is drawn by the ruler again, which is
-    /// where the sweep left it.
+    /// A slide that has run its time leaves the scale drawn by the ruler
+    /// again, which is where it landed; a slide onto a minute then starts
+    /// the count from the moment it landed, not from when the finger went.
     pub fn land_ruler(&mut self, now: u64) {
-        if self.ruler_from.is_some() && !self.ruler_sweeping(now) {
-            self.ruler_from = None;
+        if self.ruler_slide.is_some_and(|s| now >= s.since.saturating_add(s.span_ms)) {
+            self.ruler_slide = None;
+        }
+        if self.ruler_land.is_some_and(|at| now >= at) {
+            let at = self.ruler_land.take().unwrap_or(now);
+            if self.span > 0 && !self.timer_paused {
+                self.left_since = Some(at);
+            }
         }
     }
 
@@ -308,15 +343,18 @@ impl Clock {
             0
         };
         self.ruler = after as u32;
-        // A finger on the ruler takes it off its way home.
-        self.ruler_from = None;
+        // A finger on the ruler takes it off its way anywhere, and off the
+        // minute a count was waiting to start on.
+        self.ruler_slide = None;
+        self.ruler_land = None;
         crossed as u32
     }
 
     /// Let the ruler go. A hand pulled towards more time settles on the
     /// minute ahead; one pulled towards less settles on the minute behind.
-    /// A finger that never moved leaves a whole minute where it was. An
-    /// unset or finished timer then starts; a paused one stays paused.
+    /// A finger that never moved leaves a whole minute where it was. The
+    /// scale runs onto that minute over `RULER_SNAP_MS`, and an unset or
+    /// finished timer starts when it lands; a paused one stays paused.
     pub(super) fn settle_ruler(&mut self, direction: i32, now: u64) -> u64 {
         let whole = self.ruler / RULER_UNITS;
         let part = self.ruler % RULER_UNITS;
@@ -332,18 +370,33 @@ impl Clock {
             whole
         };
         let minute = pick.min(CLOCK_MOST as u32) as u64;
-        self.ruler = minute as u32 * RULER_UNITS;
+        let to = minute as u32 * RULER_UNITS;
         if minute == 0 {
+            self.slide_ruler(0, now, RULER_SNAP_MS);
+            self.ruler = 0;
             self.span = 0;
             self.left = 0;
             self.left_since = None;
+            self.ruler_land = None;
             self.timer_paused = false;
             return 0;
         }
         self.span = minute * 60_000;
         self.left = self.span;
-        if !self.timer_paused {
+        self.slide_ruler(to, now, RULER_SNAP_MS);
+        self.ruler = to;
+        // A count waits for the scale to come onto its minute: the reading
+        // under the dial reads whole, and starts from where the scale
+        // stopped. A finger that was already on a minute starts at once.
+        if self.timer_paused {
+            self.left_since = None;
+            self.ruler_land = None;
+        } else if self.ruler_slide.is_some() {
+            self.left_since = None;
+            self.ruler_land = Some(now + RULER_SNAP_MS);
+        } else {
             self.left_since = Some(now);
+            self.ruler_land = None;
         }
         minute
     }
@@ -719,7 +772,11 @@ mod tests {
         };
         assert_eq!(clock.settle_ruler(1, 0), 3, "pulled towards more time, it goes on");
         assert_eq!(clock.timer(0), 180_000, "and starts from three whole minutes");
-        assert!(clock.left_since.is_some());
+        assert!(clock.ruler_moving(0), "the scale comes onto it rather than being there at once");
+        assert!(clock.left_since.is_none(), "and the count waits for it to land");
+        clock.land_ruler(RULER_SNAP_MS);
+        assert_eq!(clock.left_since, Some(RULER_SNAP_MS), "it starts from the moment the scale landed");
+        assert_eq!(clock.timer(RULER_SNAP_MS + 1_000), 179_000, "so a second in, a second has gone");
 
         let mut clock = Clock {
             ruler: 2_500,
@@ -733,6 +790,38 @@ mod tests {
             ..Clock::default()
         };
         assert_eq!(clock.settle_ruler(0, 0), 3, "a finger that only stopped rounds up");
+    }
+
+    /// The scale runs onto its minute over `RULER_SNAP_MS` instead of
+    /// jumping: it is drawn between the two readings on the way.
+    #[test]
+    fn the_scale_glides_onto_its_minute() {
+        let mut clock = Clock {
+            ruler: 2_500,
+            ..Clock::default()
+        };
+        clock.settle_ruler(1, 1_000);
+        assert_eq!(clock.ruler, 3_000, "the ruler itself is on its minute at once");
+        let quarter = clock.ruler_value(1_000 + RULER_SNAP_MS / 4);
+        assert!(quarter > 2.5 && quarter < 3.0, "and the scale is on its way, at {quarter}");
+        assert!(clock.ruler_moving(1_000 + RULER_SNAP_MS / 4));
+        assert_eq!(clock.ruler_value(1_000 + RULER_SNAP_MS), 3.0, "it arrives at the end of the slide");
+        clock.land_ruler(1_000 + RULER_SNAP_MS);
+        assert!(clock.ruler_slide.is_none(), "with nothing left asking for frames");
+        assert_eq!(clock.ruler_value(9_000), 3.0, "and stays where it landed");
+    }
+
+    /// A finger that let the ruler go already on a whole minute has nothing
+    /// to wait for: the count starts at once.
+    #[test]
+    fn a_minute_already_under_the_finger_starts_at_once() {
+        let mut clock = Clock {
+            ruler: 3_000,
+            ..Clock::default()
+        };
+        assert_eq!(clock.settle_ruler(1, 700), 3);
+        assert!(clock.ruler_slide.is_none(), "there is nowhere for the scale to go");
+        assert_eq!(clock.left_since, Some(700));
     }
 
     #[test]
@@ -758,25 +847,27 @@ mod tests {
         let (x, y) = ruler.centre();
         let step = app.theme().m.dp(RULER_MINUTE_DP);
         app.touch(Touch::Down(x, y), &f, 0);
-        let fx = app.touch(Touch::Move(x - step, y), &f, 8);
-        assert_eq!(fx, vec![Effect::Haptic]);
-        app.touch(Touch::Up, &f, 16);
-        let clock = &app.state.clock;
-        assert_eq!(clock.ruler, 1_000);
-        assert!(clock.left_since.is_some(), "landing on a minute starts it");
+        let fx = app.touch(Touch::Move(x - step * 1.3, y), &f, 8);
+        assert_eq!(fx, vec![Effect::Haptic], "the first mark passed");
+        // The finger rests before it goes, so the scale is not thrown on.
+        app.touch(Touch::Up, &f, 60);
+        assert_eq!(app.state.clock.ruler, 2_000, "left past the first mark, it goes on to the next");
+        assert!(app.state.clock.left_since.is_none(), "the scale comes onto its minute first");
+        app.tick(60 + RULER_SNAP_MS);
+        assert!(app.state.clock.left_since.is_some(), "landing on a minute starts it");
 
-        app.act(Action::ClockGo, 100);
+        app.act(Action::ClockGo, 300);
         assert!(app.state.clock.timer_paused);
         let frame = app.frame(&f, &i);
         assert!(frame.clock_ruler.is_some(), "a paused ruler can still be moved");
         let ruler = frame.clock_ruler.expect("the ruler");
         let (x, y) = ruler.centre();
-        app.touch(Touch::Down(x, y), &f, 200);
-        app.touch(Touch::Move(x - step, y), &f, 208);
-        app.touch(Touch::Up, &f, 216);
-        assert_eq!(app.state.clock.ruler, 2_000);
+        app.touch(Touch::Down(x, y), &f, 400);
+        app.touch(Touch::Move(x - step, y), &f, 408);
+        app.touch(Touch::Up, &f, 460);
+        assert_eq!(app.state.clock.ruler, 3_000);
         assert!(app.state.clock.left_since.is_none(), "it stays paused after the ruler settles");
-        app.act(Action::ClockGo, 300);
+        app.act(Action::ClockGo, 500);
         assert!(app.state.clock.left_since.is_some(), "only the start key runs it again");
     }
 
@@ -792,11 +883,11 @@ mod tests {
         let half = 1_000 + RULER_REWIND_MS / 2;
         let mid = clock.ruler_value(half);
         assert!(mid > 0.0 && mid < 3.0, "and is on its way back, got {mid}");
-        assert!(clock.ruler_sweeping(half), "which asks for a frame at a time");
-        assert!(!clock.ruler_sweeping(1_000 + RULER_REWIND_MS), "the sweep is over at its end");
+        assert!(clock.ruler_moving(half), "which asks for a frame at a time");
         assert_eq!(clock.ruler_value(1_000 + RULER_REWIND_MS), 0.0, "and the scale is at zero");
         clock.land_ruler(1_000 + RULER_REWIND_MS);
-        assert!(clock.ruler_from.is_none(), "with nothing left asking for frames");
+        assert!(clock.ruler_slide.is_none(), "with nothing left asking for frames");
+        assert!(!clock.ruler_moving(1_000 + RULER_REWIND_MS + 1));
         assert_eq!(clock.ruler_value(9_000), 0.0, "the scale stays where it landed");
     }
 
@@ -806,12 +897,46 @@ mod tests {
     fn a_finger_on_the_ruler_takes_it_off_its_way_home() {
         let mut clock = Clock { face: ClockFace::Timer, ruler: 3_000, ..Clock::default() };
         clock.sweep_ruler(0);
-        assert!(clock.ruler_sweeping(1), "the reset has it on its way");
+        assert!(clock.ruler_moving(1), "the reset has it on its way");
         clock.drag_ruler(500);
-        assert!(clock.ruler_from.is_none(), "the finger takes it back");
+        assert!(clock.ruler_slide.is_none(), "the finger takes it back");
         assert_eq!(clock.ruler, 500);
         clock.drag_ruler(500);
         assert_eq!(clock.ruler, 1_000);
+    }
+
+    /// Let go while still moving, the scale rolls on by itself and then
+    /// comes onto a minute further along, the way a let-go page glides.
+    #[test]
+    fn a_flicked_ruler_rolls_on_and_settles_further_along() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Clock, W, H, PPD);
+        app.state.clock.face = ClockFace::Timer;
+        let frame = app.frame(&f, &i);
+        let ruler = frame.clock_ruler.expect("the ruler");
+        let (x, y) = ruler.centre();
+        let step = app.theme().m.dp(RULER_MINUTE_DP);
+        app.touch(Touch::Down(x, y), &f, 0);
+        for k in 1..=6 {
+            app.touch(Touch::Move(x - step * k as f32, y), &f, k * 8);
+        }
+        app.touch(Touch::Up, &f, 48);
+        let let_go = app.state.clock.ruler;
+        assert_eq!(let_go, 6_000, "the finger carried the scale six minutes");
+        assert!(app.ruler_fling.is_some(), "and let it go still moving");
+
+        app.tick(148);
+        assert!(app.state.clock.ruler > let_go, "so it rolls on past where the finger left it");
+        assert!(app.ruler_fling.is_some(), "and is still rolling");
+
+        app.tick(1_000);
+        assert!(app.ruler_fling.is_none(), "it comes to rest");
+        let landed = app.state.clock.ruler;
+        assert!(landed > let_go, "further along than the finger carried it, at {landed}");
+        assert_eq!(landed % RULER_UNITS, 0, "and on a whole minute");
+        assert!(app.state.clock.left_since.is_none(), "the count waits for the scale to land");
+        app.tick(1_000 + RULER_SNAP_MS);
+        assert!(app.state.clock.left_since.is_some(), "then starts");
     }
 
     #[test]

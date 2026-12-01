@@ -241,6 +241,12 @@ impl App {
                     .and_then(|fr| fr.clock_ruler)
                     .filter(|r| r.contains(x, y + scroll));
                 if ruler.is_some() {
+                    // The ruler is dragged sideways, so its speed is
+                    // measured along x: the press's own y sample goes. A
+                    // ruler still rolling is caught where it has got to.
+                    self.tracker.clear();
+                    self.tracker.add(now, x);
+                    self.ruler_fling = None;
                     self.drag = Drag::Ruler { last_x: x, direction: 0 };
                     return fx;
                 }
@@ -379,6 +385,7 @@ impl App {
                     // Pulling left rolls the scale towards more time, so a
                     // minute passes each time the finger travels one
                     // minute's width. Each mark passed taps the motor.
+                    self.tracker.add(now, x);
                     let delta = (-(x - last_x) / m.dp(RULER_MINUTE_DP) * RULER_UNITS as f32).round() as i32;
                     let crossed = self.state.clock.drag_ruler(delta);
                     if crossed > 0 && self.state.vibrate {
@@ -547,9 +554,25 @@ impl App {
                 // it goes to the page beside the one it was on, short of
                 // that the icons come back where they were.
                 Drag::Ruler { direction, .. } => {
-                    // The minute the scale lands on is the one set. An unset
-                    // or finished timer starts there; a paused one waits.
-                    self.state.clock.settle_ruler(direction, now);
+                    // A finger lifted while still moving carries the scale
+                    // on rolling, and it then comes onto a minute the way a
+                    // dragged one does, further along. A finger let go at
+                    // rest settles here, on the minute it was headed for.
+                    // An unset or finished timer starts once the scale has
+                    // landed; a paused one waits.
+                    let speed = (-self.tracker.velocity(now)).clamp(-m.dp(MAX_RULER_FLING_DP), m.dp(MAX_RULER_FLING_DP));
+                    if speed.abs() >= m.dp(MIN_FLING_DP) {
+                        // The scale is counted in thousandths of a minute,
+                        // so the glide's own pixels-per-inch is brought to
+                        // the same measure: a minute is `RULER_MINUTE_DP`.
+                        let units = speed / m.dp(RULER_MINUTE_DP) * RULER_UNITS as f32;
+                        let ppi = self.px_per_dp * 160.0 * RULER_UNITS as f32 / m.dp(RULER_MINUTE_DP);
+                        let from = self.state.clock.ruler as f32;
+                        let direction = if speed > 0.0 { 1 } else { -1 };
+                        self.ruler_fling = Some((Fling::new(now, from, units, ppi), direction));
+                    } else {
+                        self.state.clock.settle_ruler(direction, now);
+                    }
                     self.refresh();
                 }
                 Drag::Page { .. } => {

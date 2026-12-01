@@ -1386,7 +1386,8 @@ fn ruler_ticks(dark: bool) -> &'static Canvas {
 
 /// Draw the ruler centred on (`cx`, `cy`). `value` is where the fixed mark
 /// falls, in minutes; the zero of the scale moves with it, and the white
-/// patch always reaches from the left edge to that zero. The ticks come
+/// patch always reaches from the left edge to that zero, while the marks
+/// that sit before the zero roll out of the frame with it. The ticks come
 /// from Smartisan's own artwork; the figures stay in the page's type. The
 /// returned rect is the part of the page a finger may drag.
 ///
@@ -1430,28 +1431,30 @@ fn timer_ruler(
             // one-pixel line the frame keeps along the foot.
             bar.fill_round_rect(ix + wr, iy, white_w - wr, ih, 0.0, patch);
         }
-        // Three marks, as the reference draws them: a solid left-pointing
-        // triangle with three dots behind it, the first tip 35 dp in from
-        // the patch's edge and a mark every 27.6 dp. A mark that would run
-        // past the patch is left out whole, so a narrowing patch drops the
-        // far ones instead of spilling into the scale.
-        let lead = ix + m.dp(35.0);
-        let group = m.dp(27.6);
-        let arrow = m.dp(4.1);
-        let half = m.dp(1.75);
-        let dot = m.dp(1.0);
-        let dot_gap = m.dp(5.0);
-        let dot_cy = iy + ih / 2.0;
-        for g in 0..3 {
-            let tip = lead + g as f32 * group;
-            let back = tip + arrow;
-            if back + dot_gap * 3.0 + dot > ix + white_w - m.dp(1.0) {
-                break;
-            }
-            bar.fill_convex(&[(tip, dot_cy), (back, dot_cy - half), (back, dot_cy + half)], ink);
-            for k in 1..=3 {
-                bar.fill_circle(back + k as f32 * dot_gap, dot_cy, dot, ink);
-            }
+    }
+
+    // Three marks, as the reference draws them: a solid left-pointing
+    // triangle with three dots behind it, a mark every 27.6 dp. They belong
+    // to the zero and roll with it: at rest the first tip stood 35 dp in
+    // from the patch's left edge, which is that far short of the zero, and
+    // it is the gap to the zero — not the edge — that holds now. So they
+    // travel with the ticks and are cut by the frame as they leave it,
+    // rather than standing still and being wiped where they are as the
+    // patch narrows. Drawn even when the patch has narrowed to nothing, or
+    // they would go at the very moment they should be rolling out.
+    let group = m.dp(27.6);
+    let arrow = m.dp(4.1);
+    let half = m.dp(1.75);
+    let dot = m.dp(1.0);
+    let dot_gap = m.dp(5.0);
+    let lead = white_end - (mid - ix - m.dp(35.0));
+    let dot_cy = iy + ih / 2.0;
+    for g in 0..3 {
+        let tip = lead + g as f32 * group;
+        let back = tip + arrow;
+        bar.fill_convex(&[(tip, dot_cy), (back, dot_cy - half), (back, dot_cy + half)], ink);
+        for k in 1..=3 {
+            bar.fill_circle(back + k as f32 * dot_gap, dot_cy, dot, ink);
         }
     }
 
@@ -2104,16 +2107,17 @@ pub fn clock(cx: &Ctx) -> Frame {
                 .timer_can_slide()
                 .then_some(timer_ruler(&mut c, m, f, mid, ruler_cy, rw, rh, clock.ruler_value(cx.now), t.dark));
 
-            // A reset carries the ruler home, so while it is on its way the
-            // band drawn again a frame at a time takes in the bar as well as
-            // the count; once it lands the count alone moves.
+            // A reset carries the ruler home, and a let-go carries it onto
+            // its minute, so while it is on its way the band drawn again a
+            // frame at a time takes in the bar as well as the count; once
+            // it lands the count alone moves.
             // The hand and the count both change while the timer runs, so
             // the band drawn again a frame at a time has to reach the top of
             // the dial as well. Drawing the reading alone would leave the
             // hand standing wherever it was when the band was first taken.
             let dial_top = m.dp(DIAL_CY - DIAL_D / 2.0 - DIAL_FACE_PAD).max(0.0);
             let (mut top, mut bottom) = (dial_top, (read_cy + px).min(m.h as f32));
-            if clock.ruler_sweeping(cx.now) {
+            if clock.ruler_moving(cx.now) {
                 top = top.min(ruler_cy - rh / 2.0 - m.dp(2.0));
                 bottom = bottom.max(ruler_cy + rh / 2.0 + m.dp(2.0));
             }
