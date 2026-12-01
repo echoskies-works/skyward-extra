@@ -26,7 +26,14 @@ use unpayload::{ImageOptions, PartitionImage, Payload, ReadAt};
 const TAKEN: [&str; 6] = ["etc/init", "etc/vintf", "etc/passwd", "etc/group", "build.prop", "etc/build.prop"];
 
 /// A partition in the package, read where the filesystem asks for it.
-struct Partition(PartitionImage);
+pub(crate) struct Partition(PartitionImage);
+
+impl Partition {
+    /// The partition `image` of a package, as a filesystem reads it.
+    pub(crate) fn new(image: PartitionImage) -> Partition {
+        Partition(image)
+    }
+}
 
 impl fs_core::BlockRead for Partition {
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> fs_core::Result<()> {

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 mod avb;
 mod described;
+mod has;
 
 use skyward_bootimg::{BootImage, Ramdisk};
 
@@ -123,6 +124,24 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Say whether a device's own partitions carry the files named, read
+    /// where they lie in its stock build's full update package: the modules
+    /// a recovery loads, the programs it starts, and the files they open.
+    Has {
+        /// The device configuration, devices/<codename>.toml.
+        #[arg(long)]
+        config: PathBuf,
+        /// A partition to look in; vendor_dlkm, vendor and system_dlkm when
+        /// none is named.
+        #[arg(long = "partition")]
+        partitions: Vec<String>,
+        /// The paths to look for, each from the top of its partition.
+        paths: Vec<String>,
+        /// Where to copy the ones that are there, each under its
+        /// partition's name.
+        #[arg(long)]
+        save: Option<PathBuf>,
+    },
 }
 
 fn main() -> Result<()> {
@@ -237,8 +256,17 @@ fn main() -> Result<()> {
             let partitions = if partitions.is_empty() { skyward_programs::phone::PARTITIONS.map(str::to_string).to_vec() } else { partitions };
             described::take(&stock.package, &partitions, &out)
         }
+        Cmd::Has { config, partitions, paths, save } => {
+            let stock = skyward_config::DeviceConfig::load(&config)?.stock.with_context(|| format!("{} names no stock build", config.display()))?;
+            let partitions = if partitions.is_empty() { DEFAULT_SEARCHED.iter().map(|p| p.to_string()).collect() } else { partitions };
+            has::look(&stock.package, &partitions, &paths, save.as_deref())
+        }
     }
 }
+
+/// The partitions a file a recovery looks for is most likely to be in: the
+/// two that carry vendor modules, and the kernel's own.
+const DEFAULT_SEARCHED: [&str; 3] = ["vendor_dlkm", "vendor", "system_dlkm"];
 
 /// The partition a recovery is made on, as a full update package names it.
 const RECOVERY: &str = "recovery";
