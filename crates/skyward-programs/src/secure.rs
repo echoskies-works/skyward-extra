@@ -60,13 +60,20 @@ pub struct Driver {
 /// The driver of NXP's NFC controller, which NXP's secure element is in.
 const NXP_CONTROLLER: Driver = Driver { module: "nxp-nci", node: "/dev/nq-nci" };
 
+/// The driver of STMicroelectronics' and Thales' secure element: the chip
+/// sits behind a switch the driver drives, and the node it makes is the one
+/// the secure element's service opens. Without it the service connects to
+/// no chip, and its `init` is refused with an IO error however plainly the
+/// service itself registered.
+const ST54: Driver = Driver { module: "stm_st54se_gpio", node: "/dev/st54spi_gpio" };
+
 /// The makes of weaver, each by what the name of its program ends in, the
 /// longer endings first, with the driver its secure element takes where a
 /// recovery has to load one: Thales' and NXP's go through Android's secure
 /// element service, and Goodix's, whose program is named after no maker,
 /// through Goodix's own.
 const WEAVERS: [(&str, Through, Option<Driver>); 3] = [
-    (".thales", Through::ElementService, None),
+    (".thales", Through::ElementService, Some(ST54)),
     (".nxp-qti", Through::ElementService, Some(NXP_CONTROLLER)),
     ("weaver-service", Through::Own("vendor.goodix.hardware.secure_element_aidl.IGdxEse"), None),
 ];

@@ -122,7 +122,9 @@ fn builds(codename: &str, partition: &str) -> Vec<String> {
 /// weaver starts what the weaver goes through before it, and one whose
 /// weaver is NXP's, whose secure element is in its NFC controller, loads
 /// the controller's driver right before the secure element's own service,
-/// which opens the node the driver makes; no other phone loads a driver.
+/// which opens the node the driver makes; one whose weaver is Thales'
+/// loads the driver of the switch its secure element sits behind, the same
+/// way and in the same place. No other phone loads a driver.
 /// No service is told of as registered by two programs, all the phone
 /// describes reads back from the description written of it for the service
 /// directory, what the programs register among it, and every account a
@@ -134,6 +136,7 @@ fn every_phone_names_one_program_for_each_service() {
     codenames.sort();
     assert!(codenames.len() >= 21, "the phones described are {codenames:?}");
     let mut with_nxp_s_weaver: Vec<&str> = Vec::new();
+    let mut with_thales_s_weaver: Vec<&str> = Vec::new();
     for codename in &codenames {
         let mut vendor = builds(codename, "vendor");
         if vendor.is_empty() {
@@ -172,7 +175,15 @@ fn every_phone_names_one_program_for_each_service() {
                 assert!(steps[at + 1].contains("secure_element"), "{codename}: {steps:?}");
                 with_nxp_s_weaver.push(codename);
             }
-            false => assert!(drivers.is_empty(), "{codename}: {steps:?}"),
+            false => match steps.iter().any(|name| name.ends_with("weaver-service.thales")) {
+                true => {
+                    let [(at, driver)] = drivers[..] else { panic!("{codename} loads one driver: {steps:?}") };
+                    assert_eq!(*driver, Driver { module: "stm_st54se_gpio", node: "/dev/st54spi_gpio" }, "{codename}");
+                    assert!(steps[at + 1].contains("secure_element"), "{codename}: {steps:?}");
+                    with_thales_s_weaver.push(codename);
+                }
+                false => assert!(drivers.is_empty(), "{codename}: {steps:?}"),
+            },
         }
         let lists: Vec<String> = ["vendor/etc/passwd", "odm/etc/passwd", "vendor/etc/group", "odm/etc/group"].iter().map(|list| described(codename).join(list).to_string_lossy().into_owned()).collect();
         let known = skyward_sys::ueventd::accounts(&lists.iter().map(String::as_str).collect::<Vec<_>>());
@@ -195,6 +206,7 @@ fn every_phone_names_one_program_for_each_service() {
         println!("{codename}: {}", steps.join(", "));
     }
     assert_eq!(with_nxp_s_weaver, ["annibale", "athens", "aurora", "byron", "houji", "miro", "myron", "pandora", "popsicle", "shennong", "warsaw", "zorn"]);
+    assert_eq!(with_thales_s_weaver, ["dada", "haotian", "nezha", "pudding", "songyuan", "xuanyuan"]);
 }
 
 /// The 17 Ultra in the build whose weaver is Goodix's, which goes through
@@ -245,6 +257,7 @@ fn nezha_s_other_builds_reach_their_weaver_s_secure_element_through_the_secure_e
                 "hlosminkdaemon",
                 "android.hardware.security.onekeymint-service-qti",
                 "android.hardware.gatekeeper-rust-service-qti",
+                "stm_st54se_gpio",
                 "android.hardware.secure_element-service.qti",
                 "(the secure element service)",
                 "android.hardware.weaver-service.thales",
@@ -350,6 +363,7 @@ fn dada_s_weaver_goes_through_the_secure_element_service_to_the_element_s_own_se
             "hlosminkdaemon",
             "android.hardware.security.keymint-service-qti",
             "android.hardware.gatekeeper-service-qti",
+            "stm_st54se_gpio",
             "android.hardware.secure_element-service.qti",
             "(the secure element service)",
             "android.hardware.weaver-service.thales",

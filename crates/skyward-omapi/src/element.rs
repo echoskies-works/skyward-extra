@@ -34,9 +34,23 @@ const RESET: u32 = 7;
 const TRANSMIT: u32 = 8;
 
 /// The service's own errors.
+const IO_ERROR: i32 = 1;
 const CHANNEL_NOT_AVAILABLE: i32 = 2;
 const NO_SUCH_ELEMENT: i32 = 3;
 const UNSUPPORTED_OPERATION: i32 = 4;
+
+/// Say what the service's own number means: the number alone leaves the
+/// reader to look it up, and the one that matters most, a chip it cannot
+/// reach, says nothing of why.
+fn why_not(e: anyhow::Error) -> anyhow::Error {
+    match status::refused_with(&e) {
+        Some(IO_ERROR) => e.context("the secure element's service cannot reach its chip"),
+        Some(CHANNEL_NOT_AVAILABLE) => e.context("the secure element has no channel to spare"),
+        Some(NO_SUCH_ELEMENT) => e.context("the secure element has no such applet"),
+        Some(UNSUPPORTED_OPERATION) => e.context("the secure element's service does not do that"),
+        _ => e,
+    }
+}
 
 /// Why a channel did not open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,7 +151,7 @@ fn opened_logical(read: &mut Reader) -> Result<(u8, Vec<u8>), NotOpened> {
 
 /// What the secure element answered to a command.
 fn transmitted(read: &mut Reader) -> Result<Vec<u8>> {
-    status::ok(read).context("send the secure element a command")?;
+    status::ok(read).map_err(why_not)?;
     let answer = read.blob().context("read what the secure element answered")?;
     anyhow::ensure!(!answer.is_empty(), "the secure element answered nothing");
     Ok(answer)
@@ -179,13 +193,13 @@ mod phone {
         /// `callback`. It connects to the chip as it is asked this.
         pub fn init(&self, callback: u64) -> Result<()> {
             let reply = self.call(ask_init(callback), "have the secure element's service start")?;
-            status::ok(&mut reply.read()).context("have the secure element's service start")
+            status::ok(&mut reply.read()).map_err(why_not)
         }
 
         pub fn present(&self) -> Result<bool> {
             let reply = self.call(ask_present(), "ask whether the secure element is there")?;
             let mut read = reply.read();
-            status::ok(&mut read).context("ask whether the secure element is there")?;
+            status::ok(&mut read).map_err(why_not)?;
             read.bool().context("read whether the secure element is there")
         }
 
@@ -194,13 +208,13 @@ mod phone {
         pub fn atr(&self) -> Result<Vec<u8>> {
             let reply = self.call(ask_atr(), "ask what the secure element says of itself")?;
             let mut read = reply.read();
-            status::ok(&mut read).context("ask what the secure element says of itself")?;
+            status::ok(&mut read).map_err(why_not)?;
             read.blob().context("read what the secure element says of itself")
         }
 
         pub fn reset(&self) -> Result<()> {
             let reply = self.call(ask_reset(), "reset the secure element")?;
-            status::ok(&mut reply.read()).context("reset the secure element")
+            status::ok(&mut reply.read()).map_err(why_not)
         }
 
         pub fn open_basic(&self, name: &[u8], answers: u8) -> Result<Vec<u8>, NotOpened> {
@@ -215,7 +229,7 @@ mod phone {
 
         pub fn close(&self, channel: u8) -> Result<()> {
             let reply = self.call(ask_close(channel), "close a channel")?;
-            status::ok(&mut reply.read()).context("close a channel")
+            status::ok(&mut reply.read()).map_err(why_not)
         }
 
         pub fn transmit(&self, command: &[u8]) -> Result<Vec<u8>> {

@@ -120,18 +120,38 @@ fn drive(driver: &Driver, modules: &[PathBuf]) -> Result<()> {
 /// own services have registered and before the weaver that reaches its
 /// secure element through it starts. Each program names every folder its
 /// libraries are looked for in.
+///
+/// A step that does not go through is logged and the ones after it are
+/// still done: each starts a program or loads a driver of its own, and one
+/// that will not come up leaves the rest no worse. The first failure is
+/// answered at the end, where whoever brought the phone up logs it; the
+/// programs that did start keep being supervised all the while.
 pub fn start(steps: &[Step], modules: &[PathBuf]) -> Result<()> {
+    let mut failed: Option<anyhow::Error> = None;
     for step in steps {
-        match step {
-            Step::Start(program) => crate::services::start(std::slice::from_ref(program.as_ref()), None)?,
-            Step::Drive(driver) => drive(driver, modules)?,
-            Step::ServeElements => {
-                let readers = skyward_omapi::start()?;
-                skyward_sys::kmsg(&format!("{} is served, with a reader for each of {} secure elements: {}", skyward_omapi::SERVICE, readers.len(), readers.join(", ")))?;
+        let outcome = match step {
+            Step::Start(program) => crate::services::start(std::slice::from_ref(program.as_ref()), None),
+            Step::Drive(driver) => drive(driver, modules),
+            Step::ServeElements => skyward_omapi::start().and_then(|readers| {
+                skyward_sys::kmsg(&format!(
+                    "{} is served, with a reader for each of {} secure elements: {}",
+                    skyward_omapi::SERVICE,
+                    readers.len(),
+                    readers.join(", ")
+                ))
+            }),
+        };
+        if let Err(e) = outcome {
+            let _ = skyward_sys::kmsg(&format!("a step of the phone's keys did not go through: {e:#}"));
+            if failed.is_none() {
+                failed = Some(e);
             }
         }
     }
-    Ok(())
+    match failed {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 /// What `steps` are, a line each, as the `keys` command prints them.
