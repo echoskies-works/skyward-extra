@@ -1708,7 +1708,9 @@ fn main() -> Result<()> {
     }
 
     // The panel mid-gesture, to set beside recordings of the same moves.
-    let moments: [Moment; 41] = [
+    // The moments: what the panel shows part way through a move, so a
+    // recording of the same move can be set beside it.
+    let moments: [Moment; 46] = [
         // A page pulled off the screen by its foot, the desktop come in
         // under it, and the page folding back into its icon. Two runs:
         //
@@ -1734,6 +1736,28 @@ fn main() -> Result<()> {
             let by = app.theme().m.h as f32 * 0.25;
             pull_up(app, f, by)
         }),
+        // The desktop pulled up: its icons rise off the picture, which stays
+        // where it is and darkens under them, leaving the band at the foot
+        // where a background's cards would stand. The last of the run is a
+        // finger resting at the top: the phone says there is no background
+        // yet, taps the motor, and lets the icons come back down.
+        ("00-09-desk-up-1-light", Screen::Desktop, false, &|app, f| {
+            let by = app.theme().m.h as f32 * 0.10;
+            pull_desk(app, f, by)
+        }),
+        ("00-09-desk-up-2-light", Screen::Desktop, false, &|app, f| {
+            let by = app.theme().m.h as f32 * 0.22;
+            pull_desk(app, f, by)
+        }),
+        ("00-09-desk-up-3-light", Screen::Desktop, false, &|app, f| {
+            let by = app.theme().m.h as f32 * 0.32;
+            pull_desk(app, f, by)
+        }),
+        ("00-09-desk-up-4-light", Screen::Desktop, false, &|app, f| {
+            let by = app.theme().m.h as f32 * skyward_ui::pages::DESK_LIFT;
+            pull_desk(app, f, by)
+        }),
+        ("00-09-desk-up-5-light", Screen::Desktop, false, &|app, f| hold_desk(app, f)),
         // The power menu over the desktop, brought up the way the panel
         // brings it: power and volume up together, then the common card
         // rising over a softened page. Four whole rows, not the old five.
@@ -2307,6 +2331,31 @@ fn pull_up(app: &mut App, f: &Fonts, by: f32) -> u64 {
     app.touch(Touch::Move(600.0, foot - 40.0), f, 16);
     app.touch(Touch::Move(600.0, foot - travel), f, 200);
     240
+}
+
+/// A finger on the desktop pulled `by` pixels up it, kept down: the icons
+/// rise off the picture, which stays where it is and darkens under them.
+/// They follow the finger one to one, so `by` is both its travel and their
+/// rise.
+fn pull_desk(app: &mut App, f: &Fonts, by: f32) -> u64 {
+    let m = app.theme().m;
+    let from = m.h as f32 * 0.82;
+    app.touch(Touch::Down(600.0, from), f, 0);
+    app.touch(Touch::Move(600.0, from - 40.0), f, 16);
+    app.touch(Touch::Move(600.0, from - by), f, 200);
+    240
+}
+
+/// The same pull, taken as high as the icons go, with the finger left
+/// resting there: the phone finds no background behind them, says so in a
+/// capsule, and starts them back down. The time returned is far enough on
+/// for the frame to catch them part way home.
+fn hold_desk(app: &mut App, f: &Fonts) -> u64 {
+    let top = app.theme().m.h as f32 * skyward_ui::pages::DESK_LIFT;
+    pull_desk(app, f, top);
+    // The hold is answered 220 ms after the finger stops, and the icons
+    // take a fifth of a second to come home from there.
+    200 + 220 + 60
 }
 
 /// How far the finger of a thrown pull travels in its last frame, in pixels:
