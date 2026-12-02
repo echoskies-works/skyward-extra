@@ -489,14 +489,6 @@ pub fn desktop(cx: &Ctx) -> Frame {
     let top = widgets::bar_bottom(t) - m.dp(14.0);
     let ink = Rgba::rgb(255, 255, 255);
 
-    // What stands above the first row is kept as it is before the icons are
-    // laid down, and laid back over them once they are: an icon pulled up
-    // crosses into the band the status bar stands on, and the bar is drawn
-    // over the page after it with nothing behind its words, so a name would
-    // read through the clock. Kept from the picture, the band takes the
-    // icon off the way the top of the screen would.
-    let header = (lift > 0.5).then(|| c.crop(0, 0, m.w, (top.max(0.0) as u32).min(m.h)));
-
     // Which page is showing, and how far a finger has pulled it towards the
     // one beside it. The pull is what a drag leaves in the state; at rest
     // it is nought.
@@ -510,6 +502,12 @@ pub fn desktop(cx: &Ctx) -> Frame {
         let col = (at % DESKTOP_COLS) as f32;
         let row = (at / DESKTOP_COLS) as f32;
         let x = margin_x + tile / 2.0 + col * (tile + gap) + shift;
+        // The icons rise with the finger as one piece: a row taken past the
+        // top of the screen is drawn past it and simply not there, the way
+        // anything carried off the edge of a screen goes. The status bar is
+        // laid over the page after it and keeps its place, so an icon on its
+        // way out passes behind the clock rather than being cut off at a
+        // line drawn under it.
         let y = top + row * row_h - lift;
         let cy = y + tile / 2.0;
         let (x0, y0) = (x - tile / 2.0, cy - tile / 2.0);
@@ -535,12 +533,6 @@ pub fn desktop(cx: &Ctx) -> Frame {
         };
         tiles.push((action, square));
         out.push(Hit { rect: Rect::new(x - (tile + gap) / 2.0, y, tile + gap, row_h), action });
-    }
-
-    // The band the icons crossed into is the picture's again, so what stands
-    // over it is the status bar alone.
-    if let Some(strip) = header {
-        c.put(&strip, 0);
     }
 
     // A dot a page, and the one showing lit. One page alone needs none: a
