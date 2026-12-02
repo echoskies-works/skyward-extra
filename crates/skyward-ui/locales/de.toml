@@ -1292,6 +1292,7 @@ enter_network_name = "Netzwerknamen eingeben"
 network_name_long = "Ein Netzwerkname darf höchstens {max} Zeichen haben"
 enter_password = "Passwort eingeben"
 password_length = "Passwort mit 8 bis 63 Zeichen eingeben"
+desk_behind = "Das Hintergrundsystem ist noch nicht fertig. Verwalte die Prozesse im Task-Manager."
 
 [toast.back]
 wait_or_stop = "Warte bis zum Ende oder stoppe den Vorgang, bevor du zurückgehst"

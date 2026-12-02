@@ -1299,6 +1299,7 @@ enter_network_name = "Inserisci il nome della rete"
 network_name_long = "Il nome di una rete non può superare {max} caratteri"
 enter_password = "Inserisci una password"
 password_length = "Inserisci una password da 8 a 63 caratteri"
+desk_behind = "Il sistema in background non è ancora pronto. Gestisci i processi nel gestore attività."
 
 [toast.back]
 wait_or_stop = "Attendi la fine o interrompi prima di tornare indietro"

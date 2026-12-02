@@ -1285,6 +1285,7 @@ enter_network_name = "ネットワーク名を入力してください"
 network_name_long = "ネットワーク名は {max} 文字以内にしてください"
 enter_password = "パスワードを入力してください"
 password_length = "8 文字以上 63 文字以下のパスワードを入力してください"
+desk_behind = "バックグラウンドはまだ使えません。プロセスはタスクマネージャーで管理してください。"
 
 [toast.back]
 wait_or_stop = "完了を待つか、停止してから戻ってください"

@@ -857,6 +857,17 @@ enum Drag {
     /// A press held long enough to have done its work; nothing it does
     /// counts until it lifts.
     Held,
+    /// Pulling the desktop's icons up from the glass, from where the finger
+    /// came down at `from` and across from `x0`, the last move being at
+    /// `at`. Resting where the cards of a background would stand says there
+    /// is none yet; pulling across instead turns the desktop, as `x0` is
+    /// what the page beside it is measured from.
+    Desk {
+        x0: f32,
+        from: f32,
+        at: u64,
+        last: f32,
+    },
     /// A home-page entry held and now moving with the finger: `id` is the
     /// entry, `y` the height on the panel the finger holds it at, and `to`
     /// the group and place it would take if let go where the finger is.
@@ -1754,6 +1765,9 @@ pub struct App {
     foot_slide: Option<FootSlide>,
     /// A finger at the foot of the screen pulling, and what it pulls.
     foot: Option<Foot>,
+    /// The desktop's icons coming back down after a pull up let go, or after
+    /// a hold up there found no background to open.
+    desk_spring: Option<Spring>,
     /// While a page slides or grows out of an icon: the page shown drawn on
     /// its own, how it showed, and the copies of it at smaller sizes for the
     /// frames of a move that draws it small — kept with the page, so drawing
@@ -1868,6 +1882,7 @@ impl App {
             face_swipe: None,
             foot_slide: None,
             foot: None,
+            desk_spring: None,
             layer: None,
             stale: Vec::new(),
             cols: 0,
@@ -1997,6 +2012,7 @@ impl App {
                 || self.morph.is_some()
                 || self.turn.is_some()
                 || self.foot.as_ref().is_some_and(|f| f.spring.is_some())
+                || self.desk_spring.is_some()
                 || self
                     .row_press
                     .is_some_and(|p| p.changing(now) || p.gone(now))
@@ -2026,6 +2042,14 @@ impl App {
                 at,
                 ..
             } => Some(at + LONG_PRESS_MS),
+            // The icons held up where a background's cards would stand: the
+            // tick at the end of the hold is what answers, so the loop is
+            // woken for it. Short of the mark nothing is waited for, or a
+            // finger resting near the foot would keep the loop turning frame
+            // after frame for an answer that cannot come.
+            Drag::Desk { at, .. } if self.state.desk_lift >= pages::DESK_LIFT * DESK_HOLD_AT => {
+                Some(at + DESK_HOLD_MS)
+            }
             _ => None,
         };
         let repeat = match self.button {
@@ -2475,6 +2499,12 @@ impl App {
         // A battery that ran down while the panel had something else to say
         // says it as soon as the way is clear.
         self.say_battery(now);
+        // The desktop's icons held up where a background's cards would
+        // stand: there is none yet, so the phone says so once and lets them
+        // come back down. Read before the spring carries them, so a hold
+        // found on one frame is answered on that frame.
+        fx.extend(self.hold_desk(now));
+        self.settle_desk(now);
         // A pull at the foot of the screen, let go, carries on to where it
         // leads or back where it came from.
         fx.extend(self.settle_foot(now));

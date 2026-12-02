@@ -1285,6 +1285,7 @@ enter_network_name = "請輸入網路名稱"
 network_name_long = "網路名稱不能超過 {max} 個字元"
 enter_password = "請輸入密碼"
 password_length = "請輸入 8 到 63 個字元的密碼"
+desk_behind = "後台系統還沒做好，請使用工作管理員管理進程。"
 
 [toast.back]
 wait_or_stop = "請等待完成或停止後再返回"

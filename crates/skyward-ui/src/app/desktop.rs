@@ -24,14 +24,29 @@ pub(super) const FOOT_BACK: f32 = 0.34;
 /// never goes more than a quarter of a screen past the top, however far the
 /// finger travels and however hard it is thrown. Past that the page holds
 /// still and the finger leaves it behind — a page is being lifted to be
-/// folded away, not thrown out of sight.
-pub(super) const FOOT_LIFT: f32 = 0.25;
+/// folded away, not thrown out of sight. The desktop's icons rise by the
+/// same measure, so one pull reads the same wherever it starts.
+pub(super) const FOOT_LIFT: f32 = crate::pages::LIFT_TOP;
 /// How far a pull has to come, in screen heights, for letting go to take
 /// the page off. Short of it the page goes back unless the finger was
 /// thrown; past it, a finger that comes to rest and lifts still leaves for
 /// the desktop, since a page held a quarter of the way up has plainly been
 /// asked to go.
 pub(super) const FOOT_MARK: f32 = 0.125;
+
+/// How far up the desktop's icons have to stand, as a share of `FOOT_LIFT`,
+/// before a finger that comes to rest is holding them where the cards of a
+/// background would be. Short of it a rest is only a pause on the way back.
+pub(super) const DESK_HOLD_AT: f32 = 0.55;
+
+/// How long a finger has to rest there before the phone answers, in ms. A
+/// finger still moving never reaches it: only a move of a whole pixel or
+/// more starts the wait again.
+pub(super) const DESK_HOLD_MS: u64 = 220;
+
+/// How long the icons take to come back down, in seconds. Quicker than a
+/// pull let go on a page: coming back reads as undoing a move, not as one.
+const DESK_BACK: f32 = 0.23;
 
 /// A finger at the foot of a page, lifting it so the desktop comes in under
 /// it. Let go past the mark and the page leaves: thrown, it carries on up
@@ -54,6 +69,53 @@ impl App {
     /// goes more than `FOOT_LIFT` past the top of the screen.
     pub(super) fn lift_top(&self) -> f32 {
         self.h as f32 * FOOT_LIFT
+    }
+
+    /// The desktop's icons come back down from wherever they stand, at the
+    /// pace of a move undone. What lets them go: a finger lifting short of a
+    /// hold, one pulled across into the page beside it, and a hold that
+    /// found no background to open.
+    pub(super) fn desk_back(&mut self, now: u64) {
+        let from = self.state.desk_lift * self.h as f32;
+        if from <= 0.5 {
+            self.state.desk_lift = 0.0;
+            self.desk_spring = None;
+            return;
+        }
+        self.desk_spring = Some(Spring::new(now, from, 0.0, DESK_BACK));
+        self.refresh();
+    }
+
+    /// Carry the icons home while the spring runs, and put it away once they
+    /// stand where they started.
+    pub(super) fn settle_desk(&mut self, now: u64) {
+        let Some(spring) = self.desk_spring else { return };
+        let (off, settled) = spring.at(now);
+        let h = self.h.max(1) as f32;
+        self.state.desk_lift = (off / h).clamp(0.0, crate::pages::DESK_LIFT);
+        self.refresh();
+        if settled || off.abs() < 0.5 {
+            self.desk_spring = None;
+            self.state.desk_lift = 0.0;
+            self.refresh();
+        }
+    }
+
+    /// A finger holding the icons up where the cards of a background would
+    /// stand. There is no background yet: the phone says so once, taps the
+    /// motor, and lets them come back down. The hold is spent by one
+    /// gesture — the finger may stay down, but the move is over, so it can
+    /// neither pull them up again nor open anything by lifting.
+    pub(super) fn hold_desk(&mut self, now: u64) -> Vec<Effect> {
+        let Drag::Desk { at, .. } = self.drag else { return Vec::new() };
+        if now < at + DESK_HOLD_MS || self.state.desk_lift < crate::pages::DESK_LIFT * DESK_HOLD_AT {
+            return Vec::new();
+        }
+        let said = self.state.lang.pick(texts::toast::DESK_BEHIND);
+        self.say(said, now);
+        self.desk_back(now);
+        self.drag = Drag::Idle;
+        vec![Effect::Haptic]
     }
 
     /// The desktop drawn on its own, status bar and all: what a page pulled

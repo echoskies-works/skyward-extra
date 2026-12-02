@@ -1306,6 +1306,7 @@ enter_network_name = "Wpisz nazwę sieci"
 network_name_long = "Nazwa sieci nie może przekraczać {max} znaków"
 enter_password = "Wpisz hasło"
 password_length = "Wpisz hasło o długości od 8 do 63 znaków"
+desk_behind = "System tła nie jest jeszcze gotowy. Zarządzaj procesami w menedżerze zadań."
 
 [toast.back]
 wait_or_stop = "Poczekaj na koniec lub zatrzymaj, zanim wrócisz"

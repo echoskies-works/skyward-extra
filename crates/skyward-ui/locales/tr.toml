@@ -1292,6 +1292,7 @@ enter_network_name = "Ağın adını girin"
 network_name_long = "Ağ adı {max} karakterden uzun olamaz"
 enter_password = "Bir şifre girin"
 password_length = "8 ile 63 karakter arasında bir şifre girin"
+desk_behind = "Arka plan sistemi henüz hazır değil. Süreçleri görev yöneticisinden yönetin."
 
 [toast.back]
 wait_or_stop = "Geri dönmeden önce bitmesini bekleyin veya durdurun"

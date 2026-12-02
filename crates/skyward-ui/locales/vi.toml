@@ -1292,6 +1292,7 @@ enter_network_name = "Hãy nhập tên mạng"
 network_name_long = "Tên mạng không được dài quá {max} ký tự"
 enter_password = "Hãy nhập mật khẩu"
 password_length = "Hãy nhập mật khẩu từ 8 đến 63 ký tự"
+desk_behind = "Hệ thống nền chưa sẵn sàng. Hãy quản lý tiến trình trong trình quản lý tác vụ."
 
 [toast.back]
 wait_or_stop = "Hãy chờ xong hoặc dừng lại rồi mới quay lại"

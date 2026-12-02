@@ -1285,6 +1285,7 @@ enter_network_name = "Masukkan nama jaringan"
 network_name_long = "Nama jaringan tidak boleh lebih dari {max} karakter"
 enter_password = "Masukkan sandi"
 password_length = "Masukkan sandi 8 sampai 63 karakter"
+desk_behind = "Sistem latar belakang belum siap. Kelola proses di pengelola tugas."
 
 [toast.back]
 wait_or_stop = "Tunggu sampai selesai, atau hentikan, sebelum kembali"

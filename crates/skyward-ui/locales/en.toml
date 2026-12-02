@@ -1449,6 +1449,7 @@ enter_network_name = "Enter the network's name"
 network_name_long = "A network's name can't be over {max} characters"
 enter_password = "Enter a password"
 password_length = "Enter a password of 8 to 63 characters"
+desk_behind = "The background system isn't ready yet. Manage processes in the task manager."
 
 # Why going back does nothing while work is under way.
 [toast.back]

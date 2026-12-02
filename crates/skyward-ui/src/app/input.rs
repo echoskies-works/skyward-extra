@@ -353,9 +353,26 @@ impl App {
                             Drag::Foot { from: y0 }
                         }
                         // The desktop is one screen with nothing past either
-                        // end: a finger going up or down it has nothing to
-                        // scroll, and pulled it would come away from the
-                        // glass and show the black behind it.
+                        // end: a finger going down it has nothing to scroll.
+                        // Pulled up it takes its icons with it, off the
+                        // wallpaper, which stays where it is and darkens
+                        // under them.
+                        _ if dy < -slop && dy.abs() > dx.abs() && self.screen() == Screen::Desktop => {
+                            // Whatever the desktop was doing under the
+                            // finger stops with it.
+                            self.glide = None;
+                            self.fling = None;
+                            self.bounce = None;
+                            self.pull = 0.0;
+                            // Whatever the panel was saying is not what this
+                            // pull is about, and it would stand in the band
+                            // the icons have left.
+                            self.toast = None;
+                            self.state.desk_lift =
+                                (-dy / self.h.max(1) as f32).clamp(0.0, crate::pages::DESK_LIFT);
+                            self.refresh();
+                            Drag::Desk { x0, from: y0, at: now, last: y }
+                        }
                         _ if dy.abs() > slop && self.screen() == Screen::Desktop => Drag::Held,
                         _ if dy.abs() > slop => {
                             let history = self.frame.as_ref().and_then(|fr| fr.scrollback).filter(|(r, _)| r.contains(x0, y0 + scroll));
@@ -383,12 +400,38 @@ impl App {
                     self.drag = Drag::Scroll { last: y };
                 }
                 // The icons come along with the finger, as far as it has
-                // pulled them. Letting go does the turning, in `Up`.
+                // pulled them. Letting go does the turning, in `Up`. The
+                // page is drawn again whole: its tiles are not rows of a
+                // list, so there is no band of them to draw on its own.
                 Drag::Page { start } => {
                     let w = m.w as f32;
                     self.state.desk_drag = (x - start).clamp(-w, w);
-                    self.dirty = true;
+                    self.refresh();
                     self.drag = Drag::Page { start };
+                }
+                // The icons follow the finger as far as it has pulled them,
+                // and the wallpaper darkens under them by how far they have
+                // come. Pulled across past the slop instead, the desktop
+                // turns to the page beside it: the two are not one gesture,
+                // so the icons come home as it turns.
+                Drag::Desk { x0, from, at, last } => {
+                    let (dx, up) = (x - x0, from - y);
+                    if crate::pages::desk_pages() > 1 && dx.abs() > slop && dx.abs() > up.abs() {
+                        self.state.desk_drag = dx;
+                        self.desk_back(now);
+                        self.drag = Drag::Page { start: x0 };
+                    } else {
+                        let h = self.h.max(1) as f32;
+                        self.state.desk_lift = (up / h).clamp(0.0, crate::pages::DESK_LIFT);
+                        // Only a move of a whole pixel or more starts the
+                        // wait for a hold again, so a finger creeping along
+                        // never reads as still.
+                        let at = if (y - last).abs() > 1.0 { now } else { at };
+                        self.drag = Drag::Desk { x0, from, at, last: y };
+                    }
+                    // The tiles are not rows of a list, so there is no band
+                    // of them to draw on its own: the page is drawn again.
+                    self.refresh();
                 }
                 Drag::Ruler { last_x, direction } => {
                     // Pulling left rolls the scale towards more time, so a
@@ -606,8 +649,12 @@ impl App {
                     let page = self.state.desk_page as i32 + turn;
                     self.state.desk_page = page.clamp(0, pages as i32 - 1) as usize;
                     self.state.desk_drag = 0.0;
-                    self.dirty = true;
+                    self.refresh();
                 }
+                // The icons come back down: a finger that let go short of a
+                // hold never asked for anything, and one that held was
+                // answered before it lifted.
+                Drag::Desk { .. } => self.desk_back(now),
                 Drag::Edge { armed: true, .. } => fx.extend(self.back(now)),
                 Drag::Foot { .. } => {
                     // A pull let go: past the mark it takes the page off for
@@ -1009,6 +1056,13 @@ mod tests {
     use super::*;
     use crate::app::testing::*;
     use crate::color::over;
+
+    /// The red of the pixel at (`x`, `y`) of the page as it stands: what a
+    /// picture laid under it shows.
+    fn luma_at(app: &mut App, f: &Fonts, i: &DeviceInfo, x: usize, y: usize) -> u8 {
+        let c = &app.frame(f, i).canvas;
+        c.data[(y * c.w as usize + x) * 4]
+    }
 
     #[test]
     fn a_row_held_darkens_behind_its_words_a_moment_after_the_finger_lands() {
@@ -1433,10 +1487,11 @@ mod tests {
     }
 
     /// The desktop is one screen with nothing past either end: a finger
-    /// going up or down it finds nothing to scroll, and the icons stay on
-    /// the glass rather than coming away from it over the black behind.
+    /// going up it lifts the icons off the picture rather than dragging the
+    /// whole page away over the black behind it, and going down finds
+    /// nothing to do at all.
     #[test]
-    fn a_vertical_drag_at_the_desktop_leaves_it_where_it_is() {
+    fn a_vertical_drag_at_the_desktop_never_moves_the_page_itself() {
         let f = fonts();
         let mut app = App::new(Screen::Desktop, W, H, PPD);
         let x = W as f32 / 2.0;
@@ -1444,10 +1499,92 @@ mod tests {
         app.touch(Touch::Move(x, 900.0), &f, 20);
         assert_eq!(app.pull, 0.0, "nothing is pulled off the glass");
         assert_eq!(app.top().1, 0.0, "and nothing scrolls");
+        assert!(app.state.desk_lift > 0.0, "the icons rise instead");
         app.touch(Touch::Move(x, 1500.0), &f, 40);
         assert_eq!(app.pull, 0.0, "nor the other way");
+        assert_eq!(app.state.desk_lift, 0.0, "and coming back down puts them back");
         app.touch(Touch::Up, &f, 60);
         assert_eq!(app.screen(), Screen::Desktop, "the desktop is still the desktop");
+    }
+
+    /// A pull up the desktop takes the icons off the picture: they rise
+    /// towards the top, and the wallpaper stays where it is and darkens
+    /// under them, leaving the band at the foot for a background.
+    #[test]
+    fn a_pull_up_the_desktop_lifts_the_icons_over_a_darkening_picture() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Desktop, W, H, PPD);
+        app.set_wallpaper(Canvas::filled(W, H, Rgba::rgb(255, 255, 255)));
+        let paper = luma_at(&mut app, &f, &i, 200, 2800);
+        assert_eq!(paper, 255, "a white picture, at rest");
+
+        app.touch(Touch::Down(700.0, 2600.0), &f, 0);
+        app.touch(Touch::Move(700.0, 1800.0), &f, 20);
+        assert!(app.state.desk_lift > 0.0, "the icons have risen");
+        assert!(
+            luma_at(&mut app, &f, &i, 200, 2800) < paper,
+            "and the picture under them has darkened: lift {}",
+            app.state.desk_lift
+        );
+
+        app.touch(Touch::Move(700.0, 1000.0), &f, 40);
+        assert_eq!(app.state.desk_lift, crate::pages::DESK_LIFT, "no further than the pull goes");
+        let dark = luma_at(&mut app, &f, &i, 200, 2800);
+        assert!((130..150).contains(&dark), "a little over half its light is kept: {dark}");
+    }
+
+    /// Held up where the cards of a background would stand, the phone says
+    /// there is none yet, taps the motor once, and lets the icons come home.
+    #[test]
+    fn a_desktop_held_up_says_the_background_is_not_ready() {
+        let f = fonts();
+        let mut app = App::new(Screen::Desktop, W, H, PPD);
+        app.set_wallpaper(Canvas::filled(W, H, Rgba::rgb(255, 255, 255)));
+        app.touch(Touch::Down(700.0, 2600.0), &f, 0);
+        app.touch(Touch::Move(700.0, 1000.0), &f, 20);
+        assert!(matches!(app.drag, Drag::Desk { .. }), "still under the finger");
+
+        let fx = app.tick(20 + DESK_HOLD_MS);
+        assert!(fx.contains(&Effect::Haptic), "the motor says it is there: {fx:?}");
+        assert_eq!(
+            app.toast.as_ref().map(|t| t.0.as_str()),
+            Some("后台系统还没做好，请使用任务管理器管理进程。")
+        );
+        assert!(matches!(app.drag, Drag::Idle), "the move is spent by the hold");
+
+        app.tick(20 + DESK_HOLD_MS + 900);
+        assert_eq!(app.state.desk_lift, 0.0, "the icons are home");
+    }
+
+    /// A finger resting short of the mark asks for nothing: the icons come
+    /// back down without a word, and without tapping the motor.
+    #[test]
+    fn a_short_pull_up_the_desktop_comes_home_without_a_word() {
+        let f = fonts();
+        let mut app = App::new(Screen::Desktop, W, H, PPD);
+        app.touch(Touch::Down(700.0, 2600.0), &f, 0);
+        app.touch(Touch::Move(700.0, 2500.0), &f, 20);
+        assert!(app.state.desk_lift > 0.0);
+        app.tick(20 + DESK_HOLD_MS * 2);
+        assert!(matches!(app.drag, Drag::Desk { .. }), "a rest short of the mark is only a pause");
+        assert!(app.toast.is_none(), "the panel says nothing");
+
+        app.touch(Touch::Up, &f, 500);
+        let fx = app.tick(500 + 900);
+        assert!(!fx.contains(&Effect::Haptic), "and the motor stays quiet");
+        assert_eq!(app.state.desk_lift, 0.0, "the icons are home");
+    }
+
+    /// Pulled level across, the desktop does not lift: the icons stay on the
+    /// glass until the finger goes up.
+    #[test]
+    fn a_pull_across_the_desktop_does_not_raise_the_icons() {
+        let f = fonts();
+        let mut app = App::new(Screen::Desktop, W, H, PPD);
+        app.touch(Touch::Down(700.0, 2600.0), &f, 0);
+        app.touch(Touch::Move(900.0, 2500.0), &f, 20);
+        assert!(matches!(app.drag, Drag::Held), "across is not up");
+        assert_eq!(app.state.desk_lift, 0.0);
     }
 
     /// A flick takes the page off for the desktop too, and it goes up no

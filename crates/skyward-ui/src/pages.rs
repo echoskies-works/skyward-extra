@@ -357,6 +357,25 @@ const DESKTOP_PER_PAGE: usize = DESKTOP_COLS * DESKTOP_ROWS;
 pub const DESKTOP_TILE_DP: f32 = 62.5;
 const DESKTOP_GAP_DP: f32 = 34.2;
 
+/// How far up a pull may take what it pulls, in screen heights: a page's
+/// top edge, and the desktop's icons with it, never go more than a quarter
+/// of a screen past the top. The pull gives less and less as it comes, so
+/// this is the most it ever shows rather than the finger's travel.
+pub const LIFT_TOP: f32 = 0.25;
+
+/// How much of its light the desktop's wallpaper keeps at the top of a pull
+/// up, as a share of black laid over it. Under the icons that have risen
+/// out of the way, the picture steps back rather than staying as bright as
+/// a page's would: what is left in front is for the background to come.
+const DESKTOP_BEHIND_DIM: f32 = 0.47;
+
+/// How far up the desktop's icons may be taken, in screen heights: far
+/// enough that the last row leaves the screen and the band a background's
+/// cards will stand in is left clear. They follow the finger one to one —
+/// a tile is a thing lifted off the glass, not a page dragged to its end —
+/// so this is the finger's travel as well.
+pub const DESK_LIFT: f32 = 0.42;
+
 /// How many pages of icons the desktop has, never fewer than the one that
 /// is always showing.
 pub fn desk_pages() -> usize {
@@ -431,6 +450,16 @@ pub fn desktop(cx: &Ctx) -> Frame {
         Some(picture) => Canvas::covering(picture, m.w, m.h),
         None => Canvas::filled(m.w, m.h, DESKTOP_BG),
     };
+    // A pull up has taken the icons off towards the top: the picture stays
+    // where it is and darkens under them, so the band they leave at the foot
+    // reads as the place a background will stand. The darkening keeps pace
+    // with the rise rather than switching on at a mark, so the two never
+    // read as two things happening.
+    let lift = cx.state.desk_lift * m.h as f32;
+    if lift > 0.5 {
+        let dark = (cx.state.desk_lift / DESK_LIFT).clamp(0.0, 1.0);
+        c.dim(1.0 - DESKTOP_BEHIND_DIM * dark);
+    }
     let mut out = Vec::new();
     // Where each app's icon stands, for the page it opens to grow out of
     // that square and go back into it. The square is the tile's own top and
@@ -459,6 +488,14 @@ pub fn desktop(cx: &Ctx) -> Frame {
     let top = widgets::bar_bottom(t) - m.dp(14.0);
     let ink = Rgba::rgb(255, 255, 255);
 
+    // What stands above the first row is kept as it is before the icons are
+    // laid down, and laid back over them once they are: an icon pulled up
+    // crosses into the band the status bar stands on, and the bar is drawn
+    // over the page after it with nothing behind its words, so a name would
+    // read through the clock. Kept from the picture, the band takes the
+    // icon off the way the top of the screen would.
+    let header = (lift > 0.5).then(|| c.crop(0, 0, m.w, (top.max(0.0) as u32).min(m.h)));
+
     // Which page is showing, and how far a finger has pulled it towards the
     // one beside it. The pull is what a drag leaves in the state; at rest
     // it is nought.
@@ -472,7 +509,7 @@ pub fn desktop(cx: &Ctx) -> Frame {
         let col = (at % DESKTOP_COLS) as f32;
         let row = (at / DESKTOP_COLS) as f32;
         let x = margin_x + tile / 2.0 + col * (tile + gap) + shift;
-        let y = top + row * row_h;
+        let y = top + row * row_h - lift;
         let cy = y + tile / 2.0;
         let (x0, y0) = (x - tile / 2.0, cy - tile / 2.0);
         // A tile holding the glyph, its name under it. The tile is the very
@@ -497,6 +534,12 @@ pub fn desktop(cx: &Ctx) -> Frame {
         };
         tiles.push((action, square));
         out.push(Hit { rect: Rect::new(x - (tile + gap) / 2.0, y, tile + gap, row_h), action });
+    }
+
+    // The band the icons crossed into is the picture's again, so what stands
+    // over it is the status bar alone.
+    if let Some(strip) = header {
+        c.put(&strip, 0);
     }
 
     // A dot a page, and the one showing lit. One page alone needs none: a
