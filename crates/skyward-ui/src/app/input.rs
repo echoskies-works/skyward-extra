@@ -352,6 +352,11 @@ impl App {
                             self.dirty = true;
                             Drag::Foot { from: y0 }
                         }
+                        // The desktop is one screen with nothing past either
+                        // end: a finger going up or down it has nothing to
+                        // scroll, and pulled it would come away from the
+                        // glass and show the black behind it.
+                        _ if dy.abs() > slop && self.screen() == Screen::Desktop => Drag::Held,
                         _ if dy.abs() > slop => {
                             let history = self.frame.as_ref().and_then(|fr| fr.scrollback).filter(|(r, _)| r.contains(x0, y0 + scroll));
                             if let Some((_, pitch)) = history {
@@ -1425,6 +1430,24 @@ mod tests {
         app.touch(Touch::Up, &f, 40);
         assert!(app.foot.is_none(), "nothing stands up from the foot");
         assert_eq!(app.screen(), Screen::Desktop);
+    }
+
+    /// The desktop is one screen with nothing past either end: a finger
+    /// going up or down it finds nothing to scroll, and the icons stay on
+    /// the glass rather than coming away from it over the black behind.
+    #[test]
+    fn a_vertical_drag_at_the_desktop_leaves_it_where_it_is() {
+        let f = fonts();
+        let mut app = App::new(Screen::Desktop, W, H, PPD);
+        let x = W as f32 / 2.0;
+        app.touch(Touch::Down(x, 1200.0), &f, 0);
+        app.touch(Touch::Move(x, 900.0), &f, 20);
+        assert_eq!(app.pull, 0.0, "nothing is pulled off the glass");
+        assert_eq!(app.top().1, 0.0, "and nothing scrolls");
+        app.touch(Touch::Move(x, 1500.0), &f, 40);
+        assert_eq!(app.pull, 0.0, "nor the other way");
+        app.touch(Touch::Up, &f, 60);
+        assert_eq!(app.screen(), Screen::Desktop, "the desktop is still the desktop");
     }
 
     /// A flick takes the page off for the desktop too, and it goes up no
