@@ -1741,23 +1741,23 @@ fn main() -> Result<()> {
         // where a background's cards would stand. The last of the run is a
         // finger resting at the top: the phone says there is no background
         // yet, taps the motor, and lets the icons come back down.
-        ("00-09-desk-up-1-light", Screen::Desktop, false, &|app, f| {
+        ("00-18-desk-up-1-light", Screen::Desktop, false, &|app, f| {
             let by = app.theme().m.h as f32 * 0.10;
             pull_desk(app, f, by)
         }),
-        ("00-09-desk-up-2-light", Screen::Desktop, false, &|app, f| {
+        ("00-18-desk-up-2-light", Screen::Desktop, false, &|app, f| {
             let by = app.theme().m.h as f32 * 0.22;
             pull_desk(app, f, by)
         }),
-        ("00-09-desk-up-3-light", Screen::Desktop, false, &|app, f| {
+        ("00-18-desk-up-3-light", Screen::Desktop, false, &|app, f| {
             let by = app.theme().m.h as f32 * 0.32;
             pull_desk(app, f, by)
         }),
-        ("00-09-desk-up-4-light", Screen::Desktop, false, &|app, f| {
+        ("00-18-desk-up-4-light", Screen::Desktop, false, &|app, f| {
             let by = app.theme().m.h as f32 * skyward_ui::pages::DESK_LIFT;
             pull_desk(app, f, by)
         }),
-        ("00-09-desk-up-5-light", Screen::Desktop, false, &|app, f| hold_desk(app, f)),
+        ("00-18-desk-up-5-light", Screen::Desktop, false, &|app, f| hold_desk(app, f)),
         // The power menu over the desktop, brought up the way the panel
         // brings it: power and volume up together, then the common card
         // rising over a softened page. Four whole rows, not the old five.
