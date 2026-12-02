@@ -344,7 +344,11 @@ impl App {
                             self.fling = None;
                             self.bounce = None;
                             self.pull = 0.0;
-                            self.foot = Some(Foot { pull: (-dy).min(self.lift_top()), to: 0.0, spring: None });
+                            let top = self.lift_top();
+                            // The page gives less and less as it is pulled,
+                            // as one dragged past its top does, over the same
+                            // measure so the two feel of a kind.
+                            self.foot = Some(Foot { pull: motion::rubber(-dy, self.h as f32).min(top), to: 0.0, spring: None });
                             self.dirty = true;
                             Drag::Foot { from: y0 }
                         }
@@ -427,7 +431,11 @@ impl App {
                     if let Some(foot) = self.foot.as_mut() {
                         // Past the top the page holds still: the finger has
                         // left it behind, so the pull stops where it stops.
-                        foot.pull = (from - y).clamp(0.0, top);
+                        // Short of it the page gives less and less, as a
+                        // page scrolled past its end does, so a pull reads
+                        // as the page's own weight rather than as a card
+                        // slid along the glass.
+                        foot.pull = motion::rubber(from - y, self.h as f32).clamp(0.0, top);
                     }
                     self.drag = Drag::Foot { from };
                     self.dirty = true;

@@ -479,14 +479,18 @@ impl App {
         {
             let mut page = Canvas::new(out.w, out.h);
             self.paint_page(&mut page, &t, Some((f, info)), &view);
-            let bar = self.bar(clock, info);
-            widgets::status_bar(&mut page, &t, f, &bar, t.pal.status, false);
             if let Some((text, _)) = &self.toast {
                 widgets::toast(&mut page, &t, f, text);
             }
             let desk = self.desktop_canvas(f, info, clock);
             let foot = (self.h as f32 - off).round().clamp(0.0, self.h as f32) as i32;
             out.lift(&page, &desk, foot, 0.0, self.corners);
+            // The bar stays where it is while the page goes up under it: the
+            // page slides out of sight the way one dragged past its top does,
+            // rather than the whole screen leaving as a single card with the
+            // bar carried along on it.
+            let bar = self.bar(clock, info);
+            widgets::status_bar(out, &t, f, &bar, t.pal.status, false);
             self.shown = Some(view);
             self.layer = None;
             return;

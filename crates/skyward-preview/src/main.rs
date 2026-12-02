@@ -22,7 +22,7 @@ use skyward_ui::app::{
 use skyward_ui::canvas::Drawn;
 use skyward_ui::widgets::{self, Bar, Bolt, Cap, Layer};
 use skyward_ui::pages::PersonalPick;
-use skyward_ui::{editor, fmt, pages, Canvas, Ctx, Fonts, Lang, Theme};
+use skyward_ui::{editor, fmt, motion, pages, Canvas, Ctx, Fonts, Lang, Theme};
 use skyward_vab::{BootSlots, FailureCode, Hold, Slot, SnapshotState, Standing};
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -2298,9 +2298,14 @@ fn drag(app: &mut App, f: &Fonts, y0: f32, y1: f32) -> u64 {
 fn pull_up(app: &mut App, f: &Fonts, by: f32) -> u64 {
     let m = app.theme().m;
     let foot = m.h as f32 - m.dp(24.0) + 2.0;
+    // `by` is how far the page is to have moved, not how far the finger
+    // travels: the pull gives less and less as it comes, the way one dragged
+    // past its top does, so the finger goes as much further again as that
+    // resistance takes from it.
+    let travel = motion::unrubber(by, m.h as f32);
     app.touch(Touch::Down(600.0, foot), f, 0);
     app.touch(Touch::Move(600.0, foot - 40.0), f, 16);
-    app.touch(Touch::Move(600.0, foot - by), f, 200);
+    app.touch(Touch::Move(600.0, foot - travel), f, 200);
     240
 }
 
