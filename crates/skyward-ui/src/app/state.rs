@@ -93,7 +93,7 @@ pub struct State {
     /// height, while a finger pulls them up from the glass: the wallpaper
     /// stays where it is and darkens instead, leaving the band at the foot
     /// where the cards of a background would stand. Nought at rest, and
-    /// never past [`crate::pages::LIFT_TOP`].
+    /// never past [`crate::pages::DESK_LIFT`].
     pub desk_lift: f32,
     pub install: Install,
     /// Where the package being installed comes from.

@@ -357,10 +357,11 @@ const DESKTOP_PER_PAGE: usize = DESKTOP_COLS * DESKTOP_ROWS;
 pub const DESKTOP_TILE_DP: f32 = 62.5;
 const DESKTOP_GAP_DP: f32 = 34.2;
 
-/// How far up a pull may take what it pulls, in screen heights: a page's
-/// top edge, and the desktop's icons with it, never go more than a quarter
-/// of a screen past the top. The pull gives less and less as it comes, so
-/// this is the most it ever shows rather than the finger's travel.
+/// How far up a pull may take a page, in screen heights: its top edge
+/// never goes more than a quarter of a screen past the top. The pull gives
+/// less and less as it comes, so this is the most it ever shows rather
+/// than the finger's travel. The desktop's icons are not a page held to
+/// this measure: they follow the finger one to one, see [`DESK_LIFT`].
 pub const LIFT_TOP: f32 = 0.25;
 
 /// How much of its light the desktop's wallpaper keeps at the top of a pull

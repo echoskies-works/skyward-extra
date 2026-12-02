@@ -24,8 +24,7 @@ pub(super) const FOOT_BACK: f32 = 0.34;
 /// never goes more than a quarter of a screen past the top, however far the
 /// finger travels and however hard it is thrown. Past that the page holds
 /// still and the finger leaves it behind — a page is being lifted to be
-/// folded away, not thrown out of sight. The desktop's icons rise by the
-/// same measure, so one pull reads the same wherever it starts.
+/// folded away, not thrown out of sight.
 pub(super) const FOOT_LIFT: f32 = crate::pages::LIFT_TOP;
 /// How far a pull has to come, in screen heights, for letting go to take
 /// the page off. Short of it the page goes back unless the finger was
@@ -34,9 +33,10 @@ pub(super) const FOOT_LIFT: f32 = crate::pages::LIFT_TOP;
 /// asked to go.
 pub(super) const FOOT_MARK: f32 = 0.125;
 
-/// How far up the desktop's icons have to stand, as a share of `FOOT_LIFT`,
-/// before a finger that comes to rest is holding them where the cards of a
-/// background would be. Short of it a rest is only a pause on the way back.
+/// How far up the icons have to stand, as a share of
+/// [`crate::pages::DESK_LIFT`], before a finger that comes to rest is
+/// holding them where the cards of a background would be. Short of it a
+/// rest is only a pause on the way back.
 pub(super) const DESK_HOLD_AT: f32 = 0.55;
 
 /// How long a finger has to rest there before the phone answers, in ms. A
