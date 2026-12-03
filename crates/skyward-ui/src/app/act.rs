@@ -857,6 +857,57 @@ impl App {
                     return vec![Effect::SaveHome];
                 }
             }
+            Action::RefreshWeather => return self.request_weather(true, now),
+            Action::PickWeatherCity(city) => {
+                let clamped = city.min(WEATHER_CITIES.len() - 1);
+                let changed = self.state.weather.city != clamped;
+                self.state.weather.city = clamped;
+                if changed {
+                    self.state.weather.status = WeatherStatus::Idle;
+                }
+                let mut fx = self.back(now);
+                if self.state.online() && (changed || matches!(self.state.weather.status, WeatherStatus::Idle | WeatherStatus::Failed(_))) {
+                    fx.extend(self.request_weather(false, now));
+                }
+                return fx;
+            }
+            Action::BrowserAddress => self.open_browser_address(),
+            Action::ClearBrowserInput => {
+                if !self.state.browser.input.is_empty() {
+                    self.state.browser.input.clear();
+                    self.edits += 1;
+                    let t = self.theme();
+                    self.refresh_rows(0, (t.m.h as f32 - widgets::keyboard_height(&t)).floor() as u32);
+                }
+            }
+            Action::BrowserBookmark(idx) => {
+                if let Some(bm) = BOOKMARKS.get(idx) {
+                    let mut fx = Vec::new();
+                    if self.screen() == Screen::BrowserAddress {
+                        fx.extend(self.back(now));
+                    }
+                    fx.extend(self.browser_navigate(bm.url, true));
+                    return fx;
+                }
+            }
+            Action::BrowserOpenLink(idx) => {
+                let url = match &self.state.browser.status {
+                    BrowserStatus::Loaded(page) => page.links.get(idx).map(|l| l.url.clone()),
+                    _ => None,
+                };
+                if let Some(url) = url {
+                    return self.browser_navigate(&url, true);
+                }
+            }
+            Action::BrowserBack => return self.browser_back(),
+            Action::BrowserForward => return self.browser_forward(),
+            Action::BrowserReload => return self.browser_reload(),
+            Action::BrowserHome => {
+                if self.state.browser.status != BrowserStatus::Home {
+                    self.state.browser.status = BrowserStatus::Home;
+                    self.refresh();
+                }
+            }
             Action::Idle => {}
         }
         Vec::new()
@@ -866,6 +917,7 @@ impl App {
     fn typing(&mut self) -> &mut String {
         match self.screen() {
             Screen::Search => &mut self.state.search,
+            Screen::BrowserAddress => &mut self.state.browser.input,
             Screen::Decrypt => &mut self.state.code,
             Screen::Rename => &mut self.state.new_name,
             Screen::WlanPassword => &mut self.state.password,
@@ -910,6 +962,15 @@ impl App {
                     if let Some(first) = search::find_on(&self.state.search, l, |screen| self.state.offers(screen)).first() {
                         return self.act(Action::Open(first.screen), now);
                     }
+                }
+                Screen::BrowserAddress => {
+                    let raw = self.state.browser.input.clone();
+                    if raw.trim().is_empty() {
+                        return Vec::new();
+                    }
+                    let mut fx = self.back(now);
+                    fx.extend(self.browser_navigate(&raw, true));
+                    return fx;
                 }
                 Screen::Decrypt if self.state.code.is_empty() => self.say(l.pick(texts::toast::ENTER_LOCK), now),
                 Screen::Decrypt => {
@@ -1231,16 +1292,11 @@ mod tests {
 
     #[test]
     fn an_icon_with_nothing_behind_it_stops_the_system_and_names_itself() {
-        let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Desktop, 1080, 2400, 3.0);
-        // The two icons standing in for apps that are not built yet answer
-        // with the one code for both and their own word: the code says what
-        // kind of stop it was, the word says which app. Tapping one must not
-        // open anything first — there is nothing to open. The player and the
-        // tasks page used to answer this way too and now stand pages of
-        // their own.
+        // Action::NotReady remains available for any future placeholder app
+        // and still reports the tag to the supervisor without opening a page.
         for (tag, name) in [("browser", "浏览器"), ("weather", "天气")] {
-            let fx = tap(&mut app, &f, &i, Action::NotReady(tag));
+            let fx = app.act(Action::NotReady(tag), 0);
             assert!(
                 matches!(fx.as_slice(), [Effect::Stop { code: NOT_READY, reason: Some(said) }] if *said == tag),
                 "{name}: {fx:?}"
@@ -1250,13 +1306,8 @@ mod tests {
     }
 
     #[test]
-    fn every_app_the_desktop_cannot_open_yet_says_which_one_it_is() {
-        // The words the desktop writes have to be the words the panel looks
-        // up: a tag the panel does not know loses the line in the middle of a
-        // crash screen, which is the one place it is needed.
-        let mut tags = crate::pages::not_built();
-        tags.sort();
-        assert_eq!(tags, ["browser", "weather"]);
+    fn every_desktop_app_now_opens_its_own_page() {
+        assert!(crate::pages::not_built().is_empty());
     }
 
     fn page_actions(app: &mut App, f: &Fonts, i: &DeviceInfo) -> Vec<Action> {
@@ -1277,11 +1328,11 @@ mod tests {
             Action::Open(Screen::Clock),
             Action::Open(Screen::Calculator),
             Action::Open(Screen::Music),
-            Action::NotReady("browser"),
+            Action::Open(Screen::Browser),
             Action::Open(Screen::Tasks),
-            Action::NotReady("weather"),
+            Action::Open(Screen::Weather),
             Action::Open(Screen::Store),
-        ], "all nine desktop apps are here, including the recovery and the files");
+        ], "all nine desktop apps are here, including browser and weather");
 
         let mut advanced = App::new(Screen::Advanced, W, H, PPD);
         assert_eq!(page_actions(&mut advanced, &f, &i), [
@@ -1328,11 +1379,17 @@ mod tests {
     }
 
     #[test]
-    fn a_desktop_app_not_built_yet_stops_from_apps_too() {
+    fn browser_and_weather_open_from_apps_without_stopping() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Apps, W, H, PPD);
-        let fx = tap(&mut app, &f, &i, Action::NotReady("browser"));
-        assert!(matches!(fx.as_slice(), [Effect::Stop { code: NOT_READY, reason: Some(tag) }] if *tag == "browser"));
+        let fx = tap(&mut app, &f, &i, Action::Open(Screen::Browser));
+        assert!(fx.is_empty());
+        assert_eq!(app.screen(), Screen::Browser);
+        app.key(Key::Back, 0);
+        assert_eq!(app.screen(), Screen::Apps);
+        let fx = tap(&mut app, &f, &i, Action::Open(Screen::Weather));
+        assert!(fx.is_empty());
+        assert_eq!(app.screen(), Screen::Weather);
     }
 
     #[test]

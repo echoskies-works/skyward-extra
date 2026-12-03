@@ -542,6 +542,14 @@ impl App {
                 self.state.skyward_check = SkywardCheck::Asking;
                 vec![Effect::CheckSkyward]
             }
+            Screen::Weather
+                if matches!(
+                    self.state.weather.status,
+                    WeatherStatus::Idle | WeatherStatus::Failed(_)
+                ) && self.state.online() =>
+            {
+                self.request_weather(false, 0)
+            }
             Screen::Wlan
                 if self
                     .state

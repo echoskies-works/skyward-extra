@@ -25,6 +25,7 @@ skyward-lp = { path = "../skyward-lp" }
 libc = { workspace = true }
 
 [dev-dependencies]
+skyward-binder = { path = "../skyward-binder" }
 tempfile = "3.27.0"
 zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 zstd = { version = "0.14.3", default-features = false }

@@ -14,17 +14,17 @@ ro.product.brand_for_attestation=Redmi
 ro.product.name_for_attestation=zorn
 ro.product.device_for_attestation=zorn
 ro.product.manufacturer_for_attestation=Xiaomi
-ro.vendor.build.fingerprint=Redmi/zorn/zorn:14/UKQ1.240624.001/OS3.0.309.0.WOKCNXM:user/release-keys
+ro.vendor.build.fingerprint=Redmi/zorn/zorn:14/UKQ1.240624.001/OS4.0.3.0.XOKCN:user/release-keys
 ro.odm.product.cpu.abilist=arm64-v8a
 ro.odm.product.cpu.abilist32=
 ro.odm.product.cpu.abilist64=arm64-v8a
-ro.odm.build.date=Mon Sep 28 09:03:37 UTC 2026
-ro.odm.build.date.utc=1790586217
-ro.odm.build.fingerprint=Redmi/zorn/zorn:14/UKQ1.240624.001/OS3.0.309.0.WOKCNXM:user/release-keys
+ro.odm.build.date=Fri Nov  6 08:54:21 UTC 2026
+ro.odm.build.date.utc=1793955261
+ro.odm.build.fingerprint=Redmi/zorn/zorn:14/UKQ1.240624.001/OS4.0.3.0.XOKCN:user/release-keys
 ro.odm.build.id=UKQ1.240624.001
 ro.odm.build.tags=release-keys
 ro.odm.build.type=user
-ro.odm.build.version.incremental=OS3.0.309.0.WOKCNXM
+ro.odm.build.version.incremental=OS4.0.3.0.XOKCN
 ro.odm.build.version.release=14
 ro.odm.build.version.release_or_codename=14
 ro.odm.build.version.sdk=34
@@ -39,6 +39,8 @@ ro.miui.support.aon.facev2=1
 ro.miui.support.aon.qrcode=1
 #sensor add for max brightness
 ro.vendor.sensor.maxbrightness=5460
+#sensor add dfx stuck_detect
+ro.miui.support.sensor.stuck_detect=true
 ####################################
 # from device/xiaomi/mivendor/common_ro.prop
 ####################################
@@ -58,8 +60,6 @@ ro.telephony.default_network=33,33
 #Add display-P3 support
 debug.config.video.p3.encode.support=true
 debug.config.video.p3.decode.support=true
-# add for videorecovery
-debug.video.recovery.killenable=true
 #add wifi sar property
 persist.vendor.wifi.interrupt_test_mode=true
 ####################################
@@ -94,8 +94,6 @@ persist.vendor.battery.erp=true
 persist.vendor.region.charger=default
 #support sbms3.0 new display scheme of soh
 persist.vendor.smart.battMntor.V2=true
-#enable ssr
-persist.vendor.ssr.restart_level=ALL_ENABLE
 #enable sensor event to onetrack
 persist.vendor.sensor.onetrack=true
 #enable device orient event to onetrack
@@ -107,8 +105,6 @@ persist.vendor.debug.collision.dfx=true
 #camera wechat beauty
 persist.vendor.vcb.ability=true
 persist.vendor.vcb.enable=false
-#support sensor-hal-ssr
-persist.vendor.sensors.debug.hal_trigger_ssr=true
 ####################################
 # from variable ADDITIONAL_ODM_PROPERTIES
 ####################################
@@ -121,6 +117,7 @@ ro.vendor.qti.va_odm.support=1
 ro.vendor.dynamiccamera.ability_level=1
 ro.vendor.touchfeature.type=247
 persist.vendor.touchfeature.gameturbotool.version=v4
+persist.vendor.touchfeature.hot_area.version=v1.0
 ro.vendor.touch.touchscheduler.enable=true
 persist.vendor.touchfeature.hot_area.enable=true
 ro.vendor.touch.touchflinger.enable=true
@@ -209,6 +206,7 @@ ro.vendor.display.enable_unlock_insert_black_frame=true
 ro.vendor.display.enable_skip_aod_backlight=true
 ro.vendor.display.idle_default_fps=60
 ro.vendor.mi_sf.ticket_grab_lock_refresh_rate=120
+ro.vendor.display.uiservice_track.enable=true
 persist.vendor.dc_backlight.enable=true
 ro.vendor.display.video_or_camera_fps.support=true
 ro.vendor.display.set_fps_stat_timer_ms=1000
@@ -383,11 +381,11 @@ persist.vendor.audio.fpsop.game.effect.switch=false
 persist.vendor.audio.game.effect.version=2
 ro.camerax.extensions.enabled=false
 ro.product.camera.livephoto.support=3
+ro.product.findspot.supported=1
 ro.vendor.gpp.frc.support=true
 debug.config.video.p3.encode.support=true
 debug.config.video.p3.decode.support=true
 debug.config.video.hevchdr10.encode.support=true
 ro.camera.disableHeicUltraHDR=true
-ro.vendor.xiaomi.sr.support=true
 # end of file
 

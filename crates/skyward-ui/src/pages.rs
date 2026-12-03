@@ -1,12 +1,12 @@
 use crate::app::{
-    Action, BackupAt, BackupEnd, BackupJob, CalcFace, CalcKey, CalcOp, Check, ClashChoice, ClockFace, Confirm, Damage, Data, Dock,
+    Action, BOOKMARKS, BackupAt, BackupEnd, BackupJob, BrowserStatus, CalcFace, CalcKey, CalcOp, Check, ClashChoice, ClockFace, Confirm, Damage, Data, DocBlock, Dock,
     DownloadEnd,
     EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, FootBar, FootFace, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keys, MusicFace, MusicFilter, Pick, Place, Region, Rows,
     Screen,
-    SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, StoreFace, Switch, SystemsWork, Target, Task, TasksFace, UsbDrive, UsbLink, Wipe, ADDABLE,
+    SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, StoreFace, Switch, SystemsWork, Target, Task, TasksFace, UsbDrive, UsbLink, WEATHER_CITIES, WeatherStatus, Wipe, ADDABLE,
     BACKUP_PARTS, CLOCK_MOST, DATA_PART, DATA_PARTITION, DEFAULT_TIMER_SOUND, DOWNLOADS, FASTBOOT_CHOICES, MEDIA_PART, RULER_MINUTE_DP, SCREEN_OFF, TARGETS, TIME_ZONES, UTC,
-    WIPES, installs, listed, starting,
+    WIPES, condition_icon, condition_words, installs, listed, starting,
 };
 use crate::canvas::Canvas;
 use crate::color::{mix, Rgba};
@@ -84,6 +84,10 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Music => music(cx),
         Screen::Tasks => tasks(cx),
         Screen::Store => store(cx),
+        Screen::Weather => weather(cx),
+        Screen::WeatherCity => weather_city(cx),
+        Screen::Browser => browser(cx),
+        Screen::BrowserAddress => browser_address(cx),
         Screen::Home => home(cx),
         Screen::Settings => settings(cx),
         Screen::Personalization => personalization(cx),
@@ -255,6 +259,7 @@ enum Opens {
     /// Nothing yet: the app is named on the desktop and not built, so a touch
     /// stops the system where it stands and the panel says which app it
     /// stopped for. The word is the one the panel looks the app up by.
+    #[allow(dead_code)]
     NotYet(&'static str),
 }
 
@@ -310,7 +315,7 @@ const DESKTOP_APPS: [DeskApp; 9] = [
         name: tri("浏览器", "瀏覽器", "Browser"),
         icon: Icon::Browser,
         color: Rgba::rgb(0x1f, 0xa8, 0xb8),
-        opens: Opens::NotYet("browser"),
+        opens: Opens::Page(Screen::Browser),
     },
     DeskApp {
         name: tri("任务管理器", "工作管理員", "Tasks"),
@@ -318,13 +323,11 @@ const DESKTOP_APPS: [DeskApp; 9] = [
         color: Rgba::rgb(0x7a, 0x5c, 0xf0),
         opens: Opens::Page(Screen::Tasks),
     },
-    // The weather page is the same kind of nothing for now, and answers the
-    // same way, so that a tap on it is never silence.
     DeskApp {
         name: tri("天气", "天氣", "Weather"),
         icon: Icon::Weather,
         color: Rgba::rgb(0x2c, 0xa6, 0xdd),
-        opens: Opens::NotYet("weather"),
+        opens: Opens::Page(Screen::Weather),
     },
     // The store stands a page of its own with three faces and nothing on
     // them yet, as the tasks page does: the way in is settled before there
@@ -978,6 +981,404 @@ pub fn store(cx: &Ctx) -> Frame {
         button_still: true,
         foot: Some(FootBar { faces: &STORE_FOOT, shown }),
         ..Frame::new(t, c, hits, if named { l.pick(STORE_NAME) } else { "" }, m.content_top)
+    }
+}
+
+const WEATHER_TITLE: Text = tri("天气", "天氣", "Weather");
+const WEATHER_CITY_TITLE: Text = tri("选择城市", "選擇城市", "Choose city");
+const BROWSER_TITLE: Text = tri("浏览器", "瀏覽器", "Browser");
+const BROWSER_HINT: Text = tri("输入网址或搜索内容", "輸入網址或搜尋內容", "Enter URL or search");
+
+/// The weather app opened from the desktop: a hero card for the selected
+/// city with a live refresh pill, current conditions and a multi-day
+/// forecast when fetched, and a direct link to WLAN when offline.
+pub fn weather(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = m.content_top;
+
+    let city = s.weather.current_city();
+    let city_name = l.pick(city.name);
+    let unit = l.among("℃", "℃", "°C");
+
+    // Hero card for the selected city.
+    let card_x = m.margin;
+    let card_w = m.w as f32 - m.margin * 2.0;
+    let card_h = m.dp(156.0);
+    c.fill_round_rect(card_x, top, card_w, card_h, m.card_radius, t.pal.card);
+
+    let (glyph, temp_text, line_text) = match &s.weather.status {
+        WeatherStatus::Loaded(r) => {
+            let cond = condition_words(r.code, l);
+            let range = match r.days.first() {
+                Some(d) => format!("{cond}  {:.0}{unit} ~ {:.0}{unit}", d.min_c, d.max_c),
+                None => cond.to_string(),
+            };
+            (condition_icon(r.code), format!("{:.0}{unit}", r.temp_c), range)
+        }
+        WeatherStatus::Asking => (
+            Icon::Weather,
+            format!("--{unit}"),
+            l.among("正在获取实时天气…", "正在取得即時天氣…", "Updating live weather…").to_string(),
+        ),
+        WeatherStatus::Failed(why) => (
+            Icon::Weather,
+            format!("--{unit}"),
+            format!("{}: {why}", l.among("更新失败", "更新失敗", "Update failed")),
+        ),
+        WeatherStatus::Idle => {
+            let note = if s.online() {
+                l.among("点按刷新获取实时天气", "點按重新整理取得即時天氣", "Tap Refresh for live weather")
+            } else {
+                l.among("连接无线网络后获取实时天气", "連接無線網路後取得即時天氣", "Connect WLAN for live weather")
+            };
+            (Icon::Weather, format!("--{unit}"), note.to_string())
+        }
+    };
+
+    let head_cy = top + m.dp(34.0);
+    let ix = card_x + m.inner;
+    icons::glyph(&mut c, glyph, ix + m.dp(13.0), head_cy, m.dp(26.0), Rgba::rgb(0x2c, 0xa6, 0xdd));
+    c.text(&f.heading, city_name, ix + m.dp(34.0), head_cy, m.dp(19.0), t.pal.text, None);
+
+    let refresh_label = l.among("刷新", "重新整理", "Refresh");
+    let refresh_rect = widgets::pill(&mut c, t, f, card_x + card_w - m.inner, head_cy, refresh_label);
+    out.push(Hit {
+        rect: Rect::new(refresh_rect.x - m.dp(6.0), top, refresh_rect.w + m.dp(12.0), m.dp(64.0)),
+        action: Action::RefreshWeather,
+    });
+    out.push(Hit {
+        rect: Rect::new(card_x, top, (refresh_rect.x - card_x - m.dp(8.0)).max(m.dp(80.0)), m.dp(64.0)),
+        action: Action::Open(Screen::WeatherCity),
+    });
+
+    let room = card_w - m.inner * 2.0;
+    c.text_top(&f.title, &temp_text, ix, top + m.dp(62.0), m.dp(38.0), t.pal.text, Some(room));
+    c.text_top(&f.body, &line_text, ix, top + m.dp(116.0), m.sub_px, t.pal.subtitle, Some(room));
+
+    let mut y = top + card_h + m.card_gap;
+
+    if !s.online() && s.offers(Screen::Wlan) {
+        let wlan_row = Row::new(l.pick(texts::page::WLAN))
+            .subtitle(l.among(
+                "连接 Wi-Fi 以获取实时实况与多日预报",
+                "連接 Wi-Fi 以取得即時實況與多日預報",
+                "Join a Wi-Fi network for live conditions and forecast",
+            ))
+            .icon(BLUE, Icon::Wlan);
+        let block = widgets::list(&mut c, t, f, y, &[wlan_row]);
+        out.push(Hit { rect: block.rows[0], action: Action::Open(Screen::Wlan) });
+        y = block.bottom + m.card_gap;
+    }
+
+    let city_block = widgets::list(
+        &mut c,
+        t,
+        f,
+        y,
+        &[Row::new(l.among("当前城市", "目前城市", "Current city")).trail(Trail::Value(city_name))],
+    );
+    out.push(Hit { rect: city_block.rows[0], action: Action::Open(Screen::WeatherCity) });
+    y = city_block.bottom;
+
+    if let WeatherStatus::Loaded(r) = &s.weather.status {
+        let sec = widgets::section(&mut c, t, f, y, l.among("当前实况", "目前實況", "Current conditions"));
+        let feels = format!("{:.1}{unit}", r.feels_c);
+        let hum = format!("{}%", r.humidity);
+        let wind = format!("{:.1} km/h", r.wind_kmh);
+        let details = widgets::list(
+            &mut c,
+            t,
+            f,
+            sec,
+            &[
+                Row::new(l.among("体感温度", "體感溫度", "Feels like")).trail(Trail::Text(&feels)),
+                Row::new(l.among("相对湿度", "相對濕度", "Humidity")).trail(Trail::Text(&hum)),
+                Row::new(l.among("风速", "風速", "Wind speed")).trail(Trail::Text(&wind)),
+            ],
+        );
+        y = details.bottom;
+
+        if !r.days.is_empty() {
+            let fsec = widgets::section(&mut c, t, f, y, l.among("未来预报", "未來預報", "Forecast"));
+            let labels: Vec<(String, &'static str, String)> = r
+                .days
+                .iter()
+                .enumerate()
+                .map(|(idx, d)| {
+                    let day_title = match idx {
+                        0 => format!("{} ({})", d.date, l.among("今天", "今天", "Today")),
+                        1 => format!("{} ({})", d.date, l.among("明天", "明天", "Tomorrow")),
+                        _ => d.date.clone(),
+                    };
+                    let cond = condition_words(d.code, l);
+                    let span = format!("{:.0}{unit} ~ {:.0}{unit}", d.min_c, d.max_c);
+                    (day_title, cond, span)
+                })
+                .collect();
+            let rows: Vec<Row> = labels
+                .iter()
+                .map(|(day_title, cond, span)| Row::new(day_title).subtitle(cond).trail(Trail::Text(span)))
+                .collect();
+            let forecast = widgets::list(&mut c, t, f, fsec, &rows);
+            y = forecast.bottom;
+        }
+    }
+
+    let bottom = widgets::footnote(
+        &mut c,
+        t,
+        f,
+        y,
+        l.among("气象数据由 Open-Meteo 提供。", "氣象資料由 Open-Meteo 提供。", "Weather data provided by Open-Meteo."),
+    );
+
+    Frame {
+        back: false,
+        header: true,
+        bg: t.pal.bg,
+        button: Some((widgets::Glyph::Gear, Action::Open(Screen::WeatherCity))),
+        ..Frame::new(t, fit(c, t, bottom), out, l.pick(WEATHER_TITLE), top)
+    }
+}
+
+/// Picker listing all preset cities for the weather app.
+pub fn weather_city(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let rows: Vec<Row> = WEATHER_CITIES
+        .iter()
+        .enumerate()
+        .map(|(k, city)| Row::new(l.pick(city.name)).trail(Trail::Check(k == s.weather.city)))
+        .collect();
+    let block = widgets::list(&mut c, t, f, top, &rows);
+    for (k, rect) in block.rows.iter().enumerate() {
+        out.push(Hit { rect: *rect, action: Action::PickWeatherCity(k) });
+    }
+    Frame::new(t, fit(c, t, block.bottom), out, l.pick(WEATHER_CITY_TITLE), top)
+}
+
+/// The lightweight web browser opened from the desktop: address bar, history
+/// controls, start-page bookmarks, and an HTTP/HTTPS document reader.
+pub fn browser(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let canvas_h = m.h * 5;
+    let mut c = sheet(cx, canvas_h, t.pal.bg);
+    let mut out = Vec::new();
+    let top = m.content_top;
+
+    // Address bar capsule.
+    let bar = Rect::new(m.margin, top, m.w as f32 - m.margin * 2.0, m.search_h);
+    let shown_addr = s.browser.current_url().unwrap_or_else(|| l.pick(BROWSER_HINT));
+    widgets::search_capsule(&mut c, t, f, bar, shown_addr);
+    out.push(Hit { rect: bar, action: Action::BrowserAddress });
+
+    // Four-button navigation bar: Back, Forward, Reload, Home.
+    let nav_y = bar.y + bar.h + m.dp(10.0);
+    let nav_h = m.dp(40.0);
+    let gap = m.dp(10.0);
+    let nav_w = (m.w as f32 - m.margin * 2.0 - gap * 3.0) / 4.0;
+    let nav_items = [
+        (l.among("后退", "後退", "Back"), Action::BrowserBack, s.browser.can_back()),
+        (l.among("前进", "前進", "Forward"), Action::BrowserForward, s.browser.can_forward()),
+        (l.among("刷新", "重新整理", "Reload"), Action::BrowserReload, s.browser.current_url().is_some()),
+        (l.among("主页", "首頁", "Home"), Action::BrowserHome, s.browser.status != BrowserStatus::Home),
+    ];
+    for (k, (word, action, enabled)) in nav_items.into_iter().enumerate() {
+        let bx = m.margin + k as f32 * (nav_w + gap);
+        let ink = if enabled { t.pal.text } else { t.pal.chevron };
+        c.fill_round_rect(bx, nav_y, nav_w, nav_h, nav_h / 2.0, t.pal.card);
+        c.text_center(&f.body, word, bx + nav_w / 2.0, nav_y + nav_h / 2.0, m.dp(14.5), ink);
+        if enabled {
+            out.push(Hit { rect: Rect::new(bx, nav_y, nav_w, nav_h), action });
+        }
+    }
+
+    let mut y = nav_y + nav_h + m.card_gap;
+    let max_body_y = canvas_h as f32 - m.h as f32 * 1.1;
+
+    match &s.browser.status {
+        BrowserStatus::Home => {
+            if !s.online() && s.offers(Screen::Wlan) {
+                let wlan_row = Row::new(l.pick(texts::page::WLAN))
+                    .subtitle(l.among(
+                        "连接 Wi-Fi 后即可输入网址或点按书签浏览网页",
+                        "連接 Wi-Fi 後即可輸入網址或點按書籤瀏覽網頁",
+                        "Connect Wi-Fi to browse web pages or test connectivity",
+                    ))
+                    .icon(BLUE, Icon::Wlan);
+                let block = widgets::list(&mut c, t, f, y, &[wlan_row]);
+                out.push(Hit { rect: block.rows[0], action: Action::Open(Screen::Wlan) });
+                y = block.bottom;
+            }
+            let bsec = if y > nav_y + nav_h + m.card_gap {
+                widgets::section(&mut c, t, f, y, l.among("常用书签", "常用書籤", "Bookmarks"))
+            } else {
+                widgets::section_first(&mut c, t, f, y, l.among("常用书签", "常用書籤", "Bookmarks"))
+            };
+            let rows: Vec<Row> = BOOKMARKS
+                .iter()
+                .map(|bm| Row::new(l.pick(bm.title)).subtitle(bm.subtitle).icon(bm.color, bm.icon))
+                .collect();
+            let list = widgets::list(&mut c, t, f, bsec, &rows);
+            for (k, rect) in list.rows.iter().enumerate() {
+                out.push(Hit { rect: *rect, action: Action::BrowserBookmark(k) });
+            }
+            y = widgets::footnote(
+                &mut c,
+                t,
+                f,
+                list.bottom,
+                l.among(
+                    "恢复模式内置轻量阅读浏览器，支持 HTTP/HTTPS 正文提取与超链接跳转。",
+                    "恢復模式內建輕量閱讀瀏覽器，支援 HTTP/HTTPS 正文擷取與超連結跳轉。",
+                    "Lightweight recovery reader supporting HTTP/HTTPS pages and link navigation.",
+                ),
+            );
+        }
+        BrowserStatus::Loading(url) => {
+            y = widgets::info_card(
+                &mut c,
+                t,
+                f,
+                y,
+                &[(l.among("正在加载", "正在載入", "Loading"), url.clone())],
+            );
+        }
+        BrowserStatus::Failed { url, why } => {
+            y = widgets::info_card(
+                &mut c,
+                t,
+                f,
+                y,
+                &[
+                    (l.among("网址", "網址", "Address"), url.clone()),
+                    (l.among("无法打开", "無法開啟", "Could not open"), why.clone()),
+                ],
+            );
+            let mut actions = Vec::new();
+            let mut rows = Vec::new();
+            if !s.online() && s.offers(Screen::Wlan) {
+                rows.push(Row::new(l.pick(texts::page::WLAN)).icon(BLUE, Icon::Wlan));
+                actions.push(Action::Open(Screen::Wlan));
+            }
+            rows.push(Row::new(l.among("重新加载", "重新載入", "Try again")));
+            actions.push(Action::BrowserReload);
+            let block = widgets::list(&mut c, t, f, y + m.card_gap, &rows);
+            out.extend(hits(&block.rows, &actions));
+            y = block.bottom;
+        }
+        BrowserStatus::Loaded(page) => {
+            let meta = format!("HTTP {} · {}", page.status, page.url);
+            y = widgets::info_card(
+                &mut c,
+                t,
+                f,
+                y,
+                &[
+                    (l.among("页面标题", "頁面標題", "Title"), page.title.clone()),
+                    (l.among("页面地址", "頁面位址", "Address"), meta),
+                ],
+            );
+            if page.blocks.is_empty() && page.links.is_empty() {
+                y = widgets::paragraph(
+                    &mut c,
+                    t,
+                    f,
+                    y + m.dp(8.0),
+                    l.among("该页面没有可提取的文本内容。", "該頁面沒有可擷取的文字內容。", "No readable text found on this page."),
+                );
+            } else {
+                for block in &page.blocks {
+                    if y >= max_body_y {
+                        break;
+                    }
+                    match block {
+                        DocBlock::Heading(h) => {
+                            let sec = widgets::section(&mut c, t, f, y, h);
+                            y = sec - m.dp(4.0);
+                        }
+                        DocBlock::Paragraph(p) => {
+                            y = widgets::paragraph(&mut c, t, f, y + m.dp(6.0), p);
+                        }
+                        DocBlock::Code(code) => {
+                            y = widgets::info_card(&mut c, t, f, y + m.dp(8.0), &[("CODE", code.clone())]);
+                        }
+                    }
+                }
+            }
+            if !page.links.is_empty() && y < canvas_h as f32 - m.dp(180.0) {
+                let lsec = widgets::section(&mut c, t, f, y, l.among("页面链接", "頁面連結", "Links on page"));
+                let avail_rows = (((canvas_h as f32 - m.dp(80.0) - lsec) / (m.row_h + m.dp(16.0))).floor().max(1.0) as usize)
+                    .min(page.links.len());
+                let rows: Vec<Row> = page.links[..avail_rows]
+                    .iter()
+                    .map(|lnk| Row::new(&lnk.label).subtitle(&lnk.url))
+                    .collect();
+                let list = widgets::list(&mut c, t, f, lsec, &rows);
+                for (k, rect) in list.rows.iter().enumerate() {
+                    out.push(Hit { rect: *rect, action: Action::BrowserOpenLink(k) });
+                }
+                y = list.bottom;
+            }
+        }
+    }
+
+    Frame {
+        back: false,
+        header: true,
+        bg: t.pal.bg,
+        button: Some((widgets::Glyph::Gear, Action::BrowserHome)),
+        ..Frame::new(t, fit(c, t, y), out, l.pick(BROWSER_TITLE), top)
+    }
+}
+
+/// On-screen keyboard sheet for typing a URL or search query into the browser.
+pub fn browser_address(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let mut c = page(cx);
+    let mut out = Vec::new();
+    let (at, cancel) = widgets::search_layout(t);
+    let field = widgets::search_field(
+        &mut c,
+        t,
+        f,
+        at.x,
+        at.w,
+        at.y + at.h / 2.0,
+        &s.browser.input,
+        l.pick(BROWSER_HINT),
+    );
+    widgets::cancel_button(&mut c, t, cancel);
+    out.push(Hit { rect: cancel, action: Action::Back });
+
+    let top = field.field.y + field.field.h + m.dp(12.0);
+    let kb_top = m.h as f32 - widgets::keyboard_height(t);
+    let rows: Vec<Row> = BOOKMARKS
+        .iter()
+        .map(|bm| Row::new(l.pick(bm.title)).subtitle(bm.subtitle).icon(bm.color, bm.icon))
+        .collect();
+    let list = widgets::list(&mut c, t, f, top, &rows);
+    for (k, rect) in list.rows.iter().enumerate().filter(|(_, r)| r.y + r.h <= kb_top) {
+        out.push(Hit { rect: *rect, action: Action::BrowserBookmark(k) });
+    }
+
+    let go = l.among("前往", "前往", "Go");
+    keyboard_hits(&mut c, t, f, s, go, &mut out);
+    if let Some(rect) = field.clear {
+        out.push(Hit { rect, action: Action::ClearBrowserInput });
+    }
+    Frame {
+        back: false,
+        header: false,
+        caret: Some(field.caret),
+        ..Frame::new(t, c, out, go, 0.0)
     }
 }
 

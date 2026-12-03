@@ -1,5 +1,5 @@
 on post-fs-data
-    mkdir /data/odm/mpbe 0770 system system
+    mkdir /data/vendor/mpbe 0770 system system
 
 on property:sys.boot_completed=1
     setprop vendor.mi.mpbe.stop 1

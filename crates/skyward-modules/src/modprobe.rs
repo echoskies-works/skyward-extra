@@ -360,7 +360,7 @@ impl Modprobe {
         let file = OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(path).with_context(|| format!("open {path}"))?;
         #[cfg(windows)]
         let file = OpenOptions::new().read(true).open(path).with_context(|| format!("open {path}"))?;
-        match crate::finit_module(&file, &options) {
+        match crate::load_file(&file, &options) {
             Ok(()) => self.count += 1,
             Err(e) if e.raw_os_error() == Some(libc::EEXIST) => {}
             Err(e) => return Err(e).with_context(|| format!("load {path} with {options:?}")),
@@ -407,7 +407,7 @@ fn major_minor(name: &str) -> Option<(u32, u32)> {
 /// /lib/modules itself: the one named for the running kernel's release
 /// alone, or else, sorted, those for its major and minor version whose
 /// page size, where they name one, is the kernel's.
-fn version_dirs(names: &[String], release: &str, page_size: u64) -> Result<Vec<String>> {
+pub(crate) fn version_dirs(names: &[String], release: &str, page_size: u64) -> Result<Vec<String>> {
     let suffix = page_suffix(page_size);
     let own = format!("{release}{suffix}");
     let version = major_minor(release).with_context(|| format!("the kernel's release {release:?} has no version"))?;

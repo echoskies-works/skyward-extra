@@ -267,6 +267,15 @@ impl<'a> Reader<'a> {
         Ok(String::from_utf16_lossy(&utf16))
     }
 
+    /// Text that may be left out, which is written as a length of -1.
+    pub fn opt_string(&mut self) -> Result<Option<String>> {
+        if self.at + 4 <= self.data.len() && i32::from_le_bytes(self.data[self.at..self.at + 4].try_into().expect("four bytes")) == -1 {
+            self.at += 4;
+            return Ok(None);
+        }
+        self.string().map(Some)
+    }
+
     /// The handle of an object in the sending process. The other kinds of
     /// object a transaction can carry take the same room, so a reply holding
     /// one of those can still be read past. What follows the object says how
@@ -391,6 +400,13 @@ mod tests {
         assert_eq!(r.i32().unwrap(), -1, "a byte array left out");
         assert_eq!(r.blob().unwrap(), Vec::<u8>::new());
         assert_eq!(r.here(), p.bytes().len());
+
+        let mut opt = Parcel::default();
+        opt.i32(-1);
+        opt.string("weaver");
+        let mut r = Reader::new(opt.bytes());
+        assert_eq!(r.opt_string().unwrap(), None);
+        assert_eq!(r.opt_string().unwrap().as_deref(), Some("weaver"));
     }
 
     #[test]

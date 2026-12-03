@@ -45,12 +45,16 @@ mod stored;
 mod systems;
 #[cfg(target_os = "android")]
 mod supervise;
+#[cfg(any(target_os = "android", test))]
+mod suspend;
 #[cfg(target_os = "android")]
 mod ui;
 #[cfg(target_os = "android")]
 mod updates;
 #[cfg(any(target_os = "android", test))]
 mod waveform;
+#[cfg(target_os = "android")]
+mod web;
 #[cfg(target_os = "android")]
 mod wipe;
 #[cfg(target_os = "android")]
@@ -338,6 +342,9 @@ fn main() -> Result<()> {
             let cfg = DeviceConfig::load(&config)?;
             let services: Vec<Started> = cfg.services.iter().filter(|s| s.runs_on(&props)).cloned().map(Started::from).collect();
             let libraries = secure::libraries()?;
+            if !services::registered(suspend::SERVICE) {
+                suspend::start()?;
+            }
             services::start(&services, libraries.as_deref())?;
             keys::start(&keys::found(slot, libraries.as_deref())?.steps?, &module_folders(&cfg)?)?;
             loop {
@@ -630,6 +637,7 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
     // directory can no longer start again by then: the key service
     // registers with it below, and nothing would register that again.
     let mut registering: Vec<String> = programs().flat_map(|s| s.ready_service.iter().chain(&s.registers).cloned()).collect();
+    registering.push(suspend::SERVICE.to_string());
     if found.as_deref().is_ok_and(keys::serves_elements) {
         registering.push(skyward_omapi::SERVICE.to_string());
     }
@@ -644,6 +652,10 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
     if !told.is_empty() {
         secure::publish_descriptions(&told)?;
         skyward_sys::kmsg(&format!("the service directory is told of {} of the phone's own services", told.len()))?;
+    }
+    if !services::registered(suspend::SERVICE) {
+        suspend::start()?;
+        skyward_sys::kmsg(&format!("{} is served", suspend::SERVICE))?;
     }
     let libraries = secure::libraries()?;
     if let Some(dir) = &libraries {

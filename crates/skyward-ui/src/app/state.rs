@@ -291,6 +291,10 @@ pub struct State {
     /// entry out of the list while it is carried, so the rows close up
     /// under the finger, and marks where it would land.
     pub home_held: Option<HomeHeld>,
+    /// Selected city and live forecast state for the desktop weather app.
+    pub weather: WeatherState,
+    /// Address input, navigation history and parsed document for the browser.
+    pub browser: BrowserState,
 }
 
 /// An entry taken up by a long hold: the name it is kept under, and the
@@ -416,6 +420,8 @@ impl Default for State {
             notification_sound: DEFAULT_NOTIFICATION.to_string(),
             home: crate::rechome::Rechome::of(&crate::rechome::HOME_ENTRIES),
             home_held: None,
+            weather: WeatherState::default(),
+            browser: BrowserState::default(),
         }
     }
 }

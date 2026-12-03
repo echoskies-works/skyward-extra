@@ -13,6 +13,7 @@ use crate::services;
 use crate::settings;
 use crate::systems;
 use crate::updates;
+use crate::web;
 use crate::wipe::{self, Eraser, Step};
 use crate::wlan;
 use anyhow::{anyhow, ensure, Context, Result};
@@ -1364,6 +1365,9 @@ struct Pages<'a> {
     /// Asking GitHub for Skyward's newest release, and updating to it.
     skyward_checker: Option<updates::Worker>,
     skyward_updater: Option<updates::Worker>,
+    /// Fetching live forecasts and web documents for Weather and Browser.
+    weather_worker: Option<skyward_sys::worker::Worker<web::WeatherEvent>>,
+    browser_worker: Option<skyward_sys::worker::Worker<web::BrowserEvent>>,
     /// The terminal page's shell, from when the page first asks for one.
     shell: Option<pty::Shell>,
     /// The USB drive plugged in, looked for each second.
@@ -1613,6 +1617,8 @@ impl<'a> Pages<'a> {
             downloader: None,
             skyward_checker: None,
             skyward_updater: None,
+            weather_worker: None,
+            browser_worker: None,
             shell: None,
             plugged: None,
             seen: None,
@@ -1808,6 +1814,7 @@ impl<'a> Pages<'a> {
         self.keep_settings(now)?;
         self.updates_told(now)?;
         self.skyward_told(now)?;
+        self.web_told()?;
         self.decrypt_told(now)?;
         self.shell_told()?;
         self.take_in(drive_told, now)?;
@@ -2058,6 +2065,12 @@ impl<'a> Pages<'a> {
         if let Some(u) = &self.skyward_updater {
             fds.push(u.fd());
         }
+        if let Some(w) = &self.weather_worker {
+            fds.push(w.fd());
+        }
+        if let Some(b) = &self.browser_worker {
+            fds.push(b.fd());
+        }
         if let Some(s) = &self.systems_worker {
             fds.push(s.fd());
         }
@@ -2084,6 +2097,8 @@ impl<'a> Pages<'a> {
             || self.downloader.is_some()
             || self.skyward_checker.is_some()
             || self.skyward_updater.is_some()
+            || self.weather_worker.is_some()
+            || self.browser_worker.is_some()
             || systems_busy;
         let joining = self.app.state.wlan.as_ref().and_then(|w| w.joined.as_ref()).is_some_and(|j| matches!(j.stage, Joining::Joining | Joining::Addressing));
         let running = match &self.shell {
@@ -2588,6 +2603,32 @@ impl Pages<'_> {
         Ok(())
     }
 
+    /// Take in completed Weather and Browser HTTP responses.
+    fn web_told(&mut self) -> Result<()> {
+        let mut weather_done = false;
+        if let Some(w) = &self.weather_worker {
+            for ev in w.events() {
+                self.app.weather_loaded(ev.city, ev.outcome);
+                weather_done = true;
+            }
+        }
+        if weather_done {
+            self.weather_worker = None;
+        }
+
+        let mut browser_done = false;
+        if let Some(b) = &self.browser_worker {
+            for ev in b.events() {
+                self.app.browser_loaded(ev.id, ev.outcome);
+                browser_done = true;
+            }
+        }
+        if browser_done {
+            self.browser_worker = None;
+        }
+        Ok(())
+    }
+
     /// How opening the data partition, or a user's own files in it, ended.
     fn decrypt_told(&mut self, now: u64) -> Result<()> {
         let Some(ended) = self.decryptor.as_ref().and_then(Decryptor::ended) else { return Ok(()) };
@@ -3005,6 +3046,12 @@ impl Pages<'_> {
             }
             Effect::EnterRecovery => self.enter_recovery()?,
             Effect::FileTransfer(on) => self.file_transfer(on, now)?,
+            Effect::FetchWeather { city, lat, lon } => {
+                self.weather_worker = Some(web::start_weather(city, lat, lon, self.servers.clone())?);
+            }
+            Effect::FetchPage { id, url } => {
+                self.browser_worker = Some(web::start_browser(id, url, self.servers.clone())?);
+            }
         }
         Ok(Vec::new())
     }

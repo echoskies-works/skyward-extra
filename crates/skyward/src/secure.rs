@@ -159,7 +159,13 @@ fn describe_hardware(wanted: &[String]) -> Result<String> {
 /// against and give the directory they are in. A phone whose partitions
 /// need no bundle has none to open.
 pub fn libraries() -> Result<Option<PathBuf>> {
-    let Some(version) = skyward_sys::prop(VENDOR_INTERFACE) else { return Ok(None) };
+    let version = match skyward_sys::prop(VENDOR_INTERFACE) {
+        Some(v) => Some(v),
+        None => skyward_vab::current_slot()?
+            .and_then(|slot| skyward_info::installed_props(slot).ok())
+            .and_then(|props| props.get(VENDOR_INTERFACE).cloned()),
+    };
+    let Some(version) = version else { return Ok(None) };
     Ok(bundle(&format!("com.android.vndk.v{version}"))?.map(|at| at.join(BUNDLE_LIBS)))
 }
 
@@ -266,7 +272,7 @@ fn registered() -> Result<Vec<(String, String)>> {
     for name in skyward_binder::service::names(&binder)? {
         let Some(service) = skyward_binder::service::find(&binder, &name)? else { continue };
         let pid = skyward_binder::service::pid(&service).with_context(|| format!("ask which process serves {name}"))?;
-        if pid == directory {
+        if pid == directory || pid == std::process::id() {
             continue;
         }
         let (prop, _) = started

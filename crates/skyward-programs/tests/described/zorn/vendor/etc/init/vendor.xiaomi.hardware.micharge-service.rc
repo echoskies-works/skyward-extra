@@ -143,10 +143,8 @@ on property:dev.bootcomplete=1
     chown system system /sys/class/qcom-battery/charger_partition_mishow
     chown system system /sys/class/qcom-battery/manufacturing_date
     chown system system /sys/class/qcom-battery/first_usage_date
-    chown system system /sys/class/qcom-battery/batt_sn
-    chown system system /sys/class/qcom-battery/max_life_vol
-    chown system system /sys/class/qcom-battery/max_life_temp
-    chown system system /sys/class/qcom-battery/over_vol_duration
+    chown system system /sys/class/qcom-battery/charge_absoc
+    chown system system /sys/class/qcom-battery/slave_charge_absoc
 
     chmod 0660 /sys/class/qcom-battery/manufacturing_date
     chmod 0660 /sys/class/qcom-battery/first_usage_date

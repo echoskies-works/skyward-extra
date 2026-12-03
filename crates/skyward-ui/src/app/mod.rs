@@ -39,6 +39,7 @@ use skyward_vab::{BootSlots, Hold, Slot, SnapshotState, Standing};
 mod act;
 mod backup;
 mod battery;
+mod browser;
 mod calc;
 mod clock;
 mod decrypt;
@@ -74,10 +75,12 @@ mod terminal;
 mod testing;
 mod update;
 mod volume;
+mod weather;
 mod wipe;
 mod wlan;
 
 pub use backup::*;
+pub use browser::*;
 pub use calc::*;
 pub use clock::*;
 pub use decrypt::*;
@@ -102,6 +105,7 @@ pub use systems::*;
 pub use tasks::*;
 pub use terminal::*;
 pub use update::*;
+pub use weather::*;
 pub use wipe::*;
 pub use wlan::*;
 
@@ -133,6 +137,16 @@ pub enum Screen {
     /// lists and what the phone already has, one face at a time. Nothing is
     /// fetched yet, so each face says where it stands.
     Store,
+    /// The weather app the desktop opens: live conditions and forecast over
+    /// HTTPS when WLAN is joined, and preset cities to choose from.
+    Weather,
+    /// The city picker opened from the weather app's top-right button.
+    WeatherCity,
+    /// The lightweight web browser the desktop opens: address bar, history,
+    /// bookmarks and an HTML/plain-text reader.
+    Browser,
+    /// Typing a URL or search query for the browser on the screen's keyboard.
+    BrowserAddress,
     Home,
     Settings,
     /// Sound, ring and wallpaper picked the way the user likes them: a
@@ -537,6 +551,26 @@ pub enum Action {
     /// group the code keeps for entries without one. A group the code keeps
     /// is not taken away.
     DeleteGroup { at: usize },
+    /// Refresh the live forecast on the weather page.
+    RefreshWeather,
+    /// Select a preset city on [`Screen::WeatherCity`].
+    PickWeatherCity(usize),
+    /// Open the browser's address and search keyboard sheet.
+    BrowserAddress,
+    /// Clear the text in [`Screen::BrowserAddress`].
+    ClearBrowserInput,
+    /// Open one of [`BOOKMARKS`] in the browser.
+    BrowserBookmark(usize),
+    /// Follow a hyperlink extracted into the current [`WebPage`].
+    BrowserOpenLink(usize),
+    /// Step back in the browser's history.
+    BrowserBack,
+    /// Step forward in the browser's history.
+    BrowserForward,
+    /// Reload the browser's current URL.
+    BrowserReload,
+    /// Return the browser viewport to its start page.
+    BrowserHome,
     /// A control whose work is not wired up yet; touching it says so.
     Unavailable(&'static str),
     /// A control drawn where it belongs but with nothing behind it yet: the
@@ -839,6 +873,19 @@ pub enum Effect {
     /// Merge the update that waits in the slot the phone runs from,
     /// telling how it goes with [`App::set_update`].
     Merge,
+    /// Fetch live weather for preset city `city` at `(lat, lon)`, reporting
+    /// the raw JSON or failure with [`App::weather_loaded`].
+    FetchWeather {
+        city: usize,
+        lat: f64,
+        lon: f64,
+    },
+    /// Fetch an HTTP/HTTPS document for the browser, reporting it with
+    /// [`App::browser_loaded`].
+    FetchPage {
+        id: u64,
+        url: String,
+    },
 }
 
 enum Drag {

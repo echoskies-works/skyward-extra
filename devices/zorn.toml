@@ -26,10 +26,21 @@ load = ["focaltech_touch"]
 # the touch feature service turns the controller's raw frames into
 # touches with /odm/lib64/libtouchreport.so, and a recovery runs none of
 # it. Told through Xiaomi's touch layer, the driver has the controller
-# report positions itself; that is known of the 17 Ultra's Synaptics
-# controller and not yet tried on this phone's FocalTech one.
+# report positions itself.
 [touch]
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+# Shown at /firmware as well, where the recovery's own ueventd looks for
+# firmware images beside /vendor/firmware_mnt.
+[firmware]
+partition = "modem"
+
+# The persist partition, which the phone mounts at /mnt/vendor/persist and
+# its own recovery leaves unmounted: qseecomd's listener keeps the secure
+# world's anti-rollback state there, and the WLAN's MAC address is there
+# when written.
+[partitions]
+mounted = ["persist"]
 
 # What the phone's own init runs once the system has finished starting, as
 # kernel-post-boot in /vendor/etc/init/hw/init.qti.kernel.rc. The kernel
@@ -49,22 +60,23 @@ groups = ["root", "system", "wakelock", "graphics"]
 # WLAN: the kiwi node in the device tree, driven by qca_cld3_kiwi_v2, the
 # one WLAN driver the phone's own modules.blocklist leaves of those its
 # modules.load lists. Its cfg80211 asks for rfkill, one of the kernel's own
-# modules in system_dlkm, as the 17 Ultra's does. Its recovery covers the
+# modules under /system_dlkm/lib/modules/<release>. Its recovery covers the
 # vendor partition's firmware folder with the modem's, as the 13 Ultra's
 # does, so the settings and the MAC address are given to the loader again:
-# the settings from the vendor partition, the address from where the
-# vendor's link points in persist. wpa_supplicant runs on the recovery's
-# own libraries before the vendor partition's, as on the 17 Ultra.
+# the settings from the vendor partition, the address from persist when the
+# phone has written one there. wpa_supplicant runs on the recovery's own
+# libraries before the vendor partition's, its VNDK bundle and the
+# installed system's shared libraries.
 [wlan]
 modules = ["rfkill", "qca_cld3_kiwi_v2"]
 writes = [{ path = "/sys/kernel/cnss/fs_ready", value = "1" }]
 firmware = [
     { name = "wlan/qca_cld/kiwi_v2/WCNSS_qcom_cfg.ini", path = "/vendor/etc/wifi/kiwi_v2/WCNSS_qcom_cfg.ini" },
-    { name = "wlan/qca_cld/kiwi_v2/wlan_mac.bin", partition = "persist", path = "wlan/wlan_mac.bin" },
+    { name = "wlan/qca_cld/kiwi_v2/wlan_mac.bin", partition = "persist", path = "wlan/wlan_mac.bin", optional = true },
 ]
 interface = "wlan0"
 supplicant = "/vendor/bin/hw/wpa_supplicant"
-libraries = ["/system/lib64", "/vendor/lib64"]
+libraries = ["/system/lib64", "/vendor/lib64", "/vendor/lib64/hw"]
 service = "android.hardware.wifi.supplicant.ISupplicant/default"
 probe = "http://connect.rom.miui.com/generate_204"
 
@@ -72,18 +84,47 @@ probe = "http://connect.rom.miui.com/generate_204"
 [update]
 server = "https://update.miui.com/updates/miotaV3.php"
 
-# The stock build the recovery is made on: the Chinese system's
-# OS3.0.309.0, whose full update package on the phone maker's own download
-# server holds the recovery partition the recovery is built on top of.
+# The stock build the recovery is made on: the Chinese system's HyperOS 4
+# (Android 17) OS4.0.3.0.XOKCNXM, whose full update package on the phone
+# maker's own download server holds the recovery partition the recovery is
+# built on top of.
 [stock]
-version = "OS3.0.309.0.WOKCNXM"
-package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.309.0.WOKCNXM/zorn-ota_full-OS3.0.309.0.WOKCNXM-user-16.0-8296ffc041.zip"
-recovery = "edb520755f8df0430bd3ccab1b1f22d59d4343461c093b796ad9a07a188363d6"
+version = "OS4.0.3.0.XOKCNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.3.0.XOKCNXM/zorn-ota_full-OS4.0.3.0.XOKCNXM-user-17.0-3e3ae497fc.zip"
+recovery = "c0ca7a533fcacc09d693066179671e4968c8e2e4fc8a7a76f3b22cd2316902c9"
 
 # qcom-hv-haptics (qcom,hv-haptics in its dtbo), whose driver says the
 # motor's resonant frequency as the 17 Ultra's does; the click is made from
-# samples at that frequency, and the strengths are the 17 Ultra's. Neither
-# is yet tried on this phone's motor.
+# samples at that frequency.
 [haptics]
 resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
 strength = { lightest = 0.25, strongest = 0.75 }
+
+# Baseband / EFS partitions backed up together, and secure-world / biometric
+# folders in /data skipped on backup so an older copy never desynchronises
+# TEE, MiTEE or eSE state.
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+data_skipped = [
+    "vendor/tzstorage",
+    "vendor/qtee",
+    "vendor/mitee",
+    "vendor/goodix",
+    "vendor/fingerprint",
+    "vendor/fpdata",
+    "vendor/misc/mi_fp",
+]
+
+# Vendor and system log / crash dump folders cleared when wiping logs.
+[wipe]
+logs = [
+    "/data/miuilog",
+    "/data/vendor/diag",
+    "/data/vendor/bsplog",
+    "/data/vendor/log",
+    "/data/vendor/ramdump",
+    "/data/vendor/ramdump_ssr",
+    "/data/vendor/ssrdump",
+    "/data/vendor/tombstones",
+    "/data/vendor/wlan_logs",
+]
