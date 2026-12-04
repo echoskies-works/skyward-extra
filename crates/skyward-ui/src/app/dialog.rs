@@ -5,6 +5,7 @@
 //! menu softens it — so the same shape reads as two different things.
 
 use super::*;
+use crate::widgets::{SHEET_KEY_BETWEEN, SHEET_KEY_H, SHEET_KEY_PAD, SHEET_KEY_RADIUS};
 
 /// How long the card takes to rise and to fall back to the foot.
 pub(super) const RISE_MS: u64 = 240;
@@ -21,9 +22,6 @@ const SIDE: f32 = 12.6;
 const FOOT: f32 = 29.7;
 const RADIUS: f32 = 41.5;
 const PAD_X: f32 = 29.5;
-/// The keys stand a little further out than the words, as the stock sheet's
-/// do: 66 px from the card's edge against the words' 77.
-const BTN_PAD_X: f32 = 25.0;
 const TITLE_CY: f32 = 38.0;
 /// The title's words come out 48.5 px apiece at 1080 wide, the body's 42.
 const TITLE_PX: f32 = 18.5;
@@ -34,13 +32,8 @@ const BODY_TO_KEYS: f32 = 44.0;
 /// The keys start this far below the card's top when there is no body, as
 /// on the power menu, which is only a title and a stack of whole-row keys.
 const KEYS_NO_BODY: f32 = 72.0;
-const BTN_H: f32 = 53.0;
-/// The keys are oblongs with rounded corners, not pills: 138 px tall with a
-/// 39 px corner, as the stock sheet draws them.
-const BTN_RADIUS: f32 = 15.0;
 const BTN_BOTTOM: f32 = 25.5;
-/// The gap between the two keys of one row, and between whole rows.
-const BTN_BETWEEN: f32 = 12.5;
+/// The gap between whole rows of keys.
 const BTN_ROW_GAP: f32 = 12.0;
 /// The ring the keys put round the one the volume keys are on: the light
 /// the pages shine is a wash, but a key is too small for one to be seen
@@ -89,20 +82,20 @@ pub(super) fn sheet_geom(t: &Theme, f: &Fonts, body: &str, rows: &SheetRows) -> 
         m.dp(BODY_CY + (lines.len() - 1) as f32 * LINE + BODY_TO_KEYS)
     };
     let count = rows.len().max(1);
-    let keys_h = count as f32 * m.dp(BTN_H) + (count as f32 - 1.0) * m.dp(BTN_ROW_GAP);
+    let keys_h = count as f32 * m.dp(SHEET_KEY_H) + (count as f32 - 1.0) * m.dp(BTN_ROW_GAP);
     let h = keys_top + keys_h + m.dp(BTN_BOTTOM);
     let y = m.h as f32 - m.dp(FOOT) - h;
-    let inner = w - 2.0 * m.dp(BTN_PAD_X);
+    let inner = w - 2.0 * m.dp(SHEET_KEY_PAD);
     let rects = rows.iter().enumerate().map(|(ri, row)| {
-        let ry = y + keys_top + ri as f32 * (m.dp(BTN_H) + m.dp(BTN_ROW_GAP));
+        let ry = y + keys_top + ri as f32 * (m.dp(SHEET_KEY_H) + m.dp(BTN_ROW_GAP));
         if row.len() >= 2 {
-            let each = (inner - m.dp(BTN_BETWEEN)) / 2.0;
+            let each = (inner - m.dp(SHEET_KEY_BETWEEN)) / 2.0;
             vec![
-                Rect::new(x + m.dp(BTN_PAD_X), ry, each, m.dp(BTN_H)),
-                Rect::new(x + m.dp(BTN_PAD_X) + each + m.dp(BTN_BETWEEN), ry, each, m.dp(BTN_H)),
+                Rect::new(x + m.dp(SHEET_KEY_PAD), ry, each, m.dp(SHEET_KEY_H)),
+                Rect::new(x + m.dp(SHEET_KEY_PAD) + each + m.dp(SHEET_KEY_BETWEEN), ry, each, m.dp(SHEET_KEY_H)),
             ]
         } else {
-            vec![Rect::new(x + m.dp(BTN_PAD_X), ry, inner, m.dp(BTN_H))]
+            vec![Rect::new(x + m.dp(SHEET_KEY_PAD), ry, inner, m.dp(SHEET_KEY_H))]
         }
     }).collect();
     SheetGeom { card: Rect::new(x, y, w, h), lines, rows: rects }
@@ -129,12 +122,12 @@ pub(super) fn paint_sheet(
     for (rects, labels) in geom.rows.iter().zip(rows.iter()) {
         for (rect, (label, _)) in rects.iter().zip(labels.iter()) {
             let at = Rect::new(rect.x, rect.y + off, rect.w, rect.h);
-            out.fill_round_rect(at.x, at.y, at.w, at.h, m.dp(BTN_RADIUS), t.pal.track);
+            out.fill_round_rect(at.x, at.y, at.w, at.h, m.dp(SHEET_KEY_RADIUS), t.pal.track);
             // The key the volume keys are on is ringed, not darkened: a wash
             // over a key already paler than the card reads as a key pressed
             // by a finger, which is another thing entirely.
             if chosen == Some(k) {
-                out.stroke_round_rect(at.x, at.y, at.w, at.h, m.dp(BTN_RADIUS), m.dp(CURSOR_DP), t.pal.accent);
+                out.stroke_round_rect(at.x, at.y, at.w, at.h, m.dp(SHEET_KEY_RADIUS), m.dp(CURSOR_DP), t.pal.accent);
             }
             out.text_center(&f.label, lang.pick(*label), at.x + at.w / 2.0, at.y + at.h / 2.0, m.row_title_px, t.pal.info);
             k += 1;

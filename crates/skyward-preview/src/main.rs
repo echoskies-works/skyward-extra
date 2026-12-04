@@ -1039,7 +1039,7 @@ fn main() -> Result<()> {
     let adding = |app: &mut App, name: &str, security: Security, field: Field, choosing: bool| {
         app.state.adding = Some(Adding { name: name.into(), security, field, choosing });
     };
-    let pages: [PageShot; 201] = [
+    let pages: [PageShot; 202] = [
         ("11-install-light-locked", Screen::Install, false, &|app| {
             app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         }),
@@ -1672,6 +1672,9 @@ fn main() -> Result<()> {
         }),
         ("89-decrypt-light-open", Screen::Decrypt, false, &|app| app.data_waiting(None)),
         ("90-decrypt-dark-failed", Screen::Decrypt, true, &|app| {
+            app.data_failed("android.hardware.security.keymint.IKeyMintDevice/default is not running".into())
+        }),
+        ("90-decrypt-light-failed", Screen::Decrypt, false, &|app| {
             app.data_failed("android.hardware.security.keymint.IKeyMintDevice/default is not running".into())
         }),
         ("91-wipe-light-all", Screen::Wipe, false, &|app| app.state.wipe[0] = true),

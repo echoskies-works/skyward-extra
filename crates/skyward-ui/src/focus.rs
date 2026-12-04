@@ -136,17 +136,20 @@ pub fn lit(t: &Theme, stop: Stop, r: Rect, keypad: bool) -> (Rect, f32) {
         Stop::Hit(Action::Type(_)) if keypad => (r, r.w.min(r.h) / 2.0),
         Stop::Hit(Action::Type(_)) => (r, m.dp(widgets::KEY_RADIUS_DP)),
         Stop::Hit(Action::TermKey(_)) => (r, m.dp(crate::term::KEY_RADIUS_DP)),
-        // The swipe and slider tracks and the buttons are tinted already,
+        // The sheet's keys, on a page or in the bar at its foot: tinted
+        // already, and lit as a halo round them, round as the keys are.
+        Stop::Hit(Action::OpenData | Action::Skip | Action::Unpick | Action::Paste) => {
+            let halo = m.dp(HALO_DP);
+            (Rect::new(r.x - halo, r.y - halo, r.w + halo * 2.0, r.h + halo * 2.0), m.dp(widgets::SHEET_KEY_RADIUS) + halo)
+        }
+        // The swipe and slider tracks and the capsules are tinted already,
         // and lit as a halo round them.
-        Stop::Hit(
-            Action::Confirm(_) | Action::Slider(_) | Action::OpenData | Action::ExportLogs | Action::Unpick | Action::Paste | Action::CloseSearch,
-        ) => {
+        Stop::Hit(Action::Confirm(_) | Action::Slider(_) | Action::ExportLogs | Action::CloseSearch) => {
             let halo = m.dp(HALO_DP);
             (Rect::new(r.x - halo, r.y - halo, r.w + halo * 2.0, r.h + halo * 2.0), r.h / 2.0 + halo)
         }
-        // The other capsules: the path's folders, the text that leaves a
-        // page, and the search bar.
-        Stop::Hit(Action::OpenAncestor(_) | Action::Skip | Action::Open(Screen::Search)) => (r, r.h / 2.0),
+        // The other capsules: the path's folders and the search bar.
+        Stop::Hit(Action::OpenAncestor(_) | Action::Open(Screen::Search)) => (r, r.h / 2.0),
         Stop::Hit(_) => {
             let (dx, dy) = (m.dp(ROW_INSET_X_DP), m.dp(ROW_INSET_Y_DP));
             (Rect::new(r.x + dx, r.y + dy, r.w - dx * 2.0, r.h - dy * 2.0), m.card_radius - dx)

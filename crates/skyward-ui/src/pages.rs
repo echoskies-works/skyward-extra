@@ -2936,15 +2936,18 @@ fn data_status(cx: &Ctx, mut c: Canvas, icon: Icon, title: &str, note: Option<&s
         widgets::centred(&mut c, &f.body, note, x, sign_cy + m.dp(98.0) + more, m.sub_px, m.sub_pitch, t.pal.subtitle, room);
     }
     let mut out = Vec::new();
+    // The ways off the page stand at its foot as a sheet's keys do; a
+    // failure puts trying again beside the way out, in the one row.
+    let leave = l.pick(if matches!(cx.state.data, Data::Open | Data::Erased) { texts::common::DONE } else { texts::decrypt::NOT_NOW });
+    let foot_cy = m.h as f32 - m.dp(72.0);
     if let Some(why) = why {
         widgets::paragraph(&mut c, t, f, sign_cy + m.dp(88.0) + more, why);
-        let again = widgets::button(&mut c, t, f, m.h as f32 * 0.62, l.pick(texts::common::TRY_AGAIN));
-        out.push(Hit { rect: again, action: Action::OpenData });
+        let keys = widgets::sheet_keys(&mut c, t, f, foot_cy, &[l.pick(texts::common::TRY_AGAIN), leave]);
+        out.extend(hits(&keys, &[Action::OpenData, Action::Skip]));
+    } else {
+        let keys = widgets::sheet_keys(&mut c, t, f, foot_cy, &[leave]);
+        out.extend(hits(&keys, &[Action::Skip]));
     }
-    let leave_cy = m.h as f32 - m.dp(64.0);
-    let leave = l.pick(if matches!(cx.state.data, Data::Open | Data::Erased) { texts::common::DONE } else { texts::decrypt::NOT_NOW });
-    c.text_center(&f.heading, leave, x, leave_cy, m.row_title_px, t.pal.accent);
-    out.push(Hit { rect: Rect::new(x - m.dp(80.0), leave_cy - m.dp(24.0), m.dp(160.0), m.dp(48.0)), action: Action::Skip });
     Frame { header: false, ..Frame::new(t, c, out, l.pick(texts::page::DECRYPT), 0.0) }
 }
 
@@ -2997,11 +3000,13 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     // The dots sit just above whatever types into them; a pattern is its
     // own showing of what has been drawn.
     if keys != Keys::Pattern {
-        widgets::code_dots(&mut c, t, x, bottom - m.dp(92.0), s.code.chars().count());
+        widgets::code_dots(&mut c, t, x, bottom - m.dp(104.0), s.code.chars().count());
     }
-    let skip_cy = bottom - m.dp(34.0);
-    c.text_center(&f.heading, l.pick(texts::decrypt::NOT_NOW), x, skip_cy, m.row_title_px, t.pal.accent);
-    out.push(Hit { rect: Rect::new(x - m.dp(80.0), skip_cy - m.dp(24.0), m.dp(160.0), m.dp(48.0)), action: Action::Skip });
+    // The way out sits under what has been typed, in the shape a sheet's
+    // keys take.
+    let leave = l.pick(texts::decrypt::NOT_NOW);
+    let key = widgets::sheet_keys(&mut c, t, f, bottom - m.dp(42.0), &[leave]);
+    out.extend(hits(&key, &[Action::Skip]));
     Frame { header: false, pattern, ..Frame::new(t, c, out, l.pick(texts::page::DECRYPT), 0.0) }
 }
 

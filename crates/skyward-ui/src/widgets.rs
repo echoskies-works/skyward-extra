@@ -1562,13 +1562,25 @@ pub fn paragraph(c: &mut Canvas, t: &Theme, f: &Fonts, y: f32, text: &str) -> f3
     top
 }
 
+/// The keys a sheet puts under what it says, in dp: how tall they are, how
+/// round their corners, how far their sides keep from the card's or the
+/// screen's, and how much stands between a pair of them. The bar at the
+/// foot of the file manager wears the same keys, so the two read as one
+/// kind of thing.
+pub const SHEET_KEY_H: f32 = 53.0;
+/// The keys are oblongs with rounded corners, not pills: 138 px tall with a
+/// 39 px corner, as the stock sheet draws them.
+pub const SHEET_KEY_RADIUS: f32 = 15.0;
+pub const SHEET_KEY_PAD: f32 = 25.0;
+pub const SHEET_KEY_BETWEEN: f32 = 12.5;
+
 /// A bar held at the bottom of the screen on the page colour `bg`, with
 /// buttons side by side, the last in the accent colour, and room under
 /// them for the gesture area. Returns the bar and where each button is on
 /// it.
 pub fn dock_bar(t: &Theme, f: &Fonts, bg: Rgba, labels: &[&str]) -> (Canvas, Vec<Rect>) {
     let m = &t.m;
-    let (h, pad, gap) = (m.dp(48.0), m.dp(12.0), m.dp(12.0));
+    let (h, pad, gap) = (m.dp(SHEET_KEY_H), m.dp(12.0), m.dp(SHEET_KEY_BETWEEN));
     let mut c = Canvas::new(m.w, (pad + h + m.dp(KEYBOARD_BOTTOM_DP)).ceil() as u32);
     c.clear(bg);
     let n = labels.len() as f32;
@@ -1577,11 +1589,35 @@ pub fn dock_bar(t: &Theme, f: &Fonts, bg: Rgba, labels: &[&str]) -> (Canvas, Vec
     for (k, label) in labels.iter().enumerate() {
         let x = m.margin + k as f32 * (w + gap);
         let (fill, ink) = if k + 1 == labels.len() { (t.pal.accent, Rgba::rgb(255, 255, 255)) } else { (t.pal.search, t.pal.text) };
-        c.fill_round_rect(x, pad, w, h, h / 2.0, fill);
-        c.text_center_in(&f.heading, label, x + w / 2.0, pad + h / 2.0, m.row_title_px, ink, w - h / 2.0);
+        c.fill_round_rect(x, pad, w, h, m.dp(SHEET_KEY_RADIUS), fill);
+        c.text_center_in(&f.label, label, x + w / 2.0, pad + h / 2.0, m.row_title_px, ink, w - m.dp(SHEET_KEY_RADIUS));
         rects.push(Rect::new(x, pad, w, h));
     }
     (c, rects)
+}
+
+/// A row of the keys a sheet offers, laid straight on a page rather than on
+/// a card of their own: one key fills the row, two share it. They keep the
+/// sheet's shape — the oblong with its corner, the plain ground and the
+/// quiet word — so a page's ways out read as the same kind of thing as a
+/// sheet's. Returns where each key is, in the order given.
+pub fn sheet_keys(c: &mut Canvas, t: &Theme, f: &Fonts, cy: f32, labels: &[&str]) -> Vec<Rect> {
+    let m = &t.m;
+    let gap = m.dp(SHEET_KEY_BETWEEN);
+    let n = labels.len().max(1) as f32;
+    let w = (m.w as f32 - m.margin * 2.0 - gap * (n - 1.0)) / n;
+    let h = m.dp(SHEET_KEY_H);
+    let top = cy - h / 2.0;
+    labels
+        .iter()
+        .enumerate()
+        .map(|(k, label)| {
+            let x = m.margin + k as f32 * (w + gap);
+            c.fill_round_rect(x, top, w, h, m.dp(SHEET_KEY_RADIUS), t.pal.track);
+            c.text_center(&f.label, label, x + w / 2.0, cy, m.row_title_px, t.pal.info);
+            Rect::new(x, top, w, h)
+        })
+        .collect()
 }
 
 /// The bar held at the foot of a page, floating clear of the screen's
