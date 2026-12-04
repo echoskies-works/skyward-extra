@@ -106,6 +106,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Plugins => plugins(cx),
         Screen::HomeArrange => home_arrange(cx),
         Screen::HomeAdd => home_add(cx),
+        Screen::HomeApps => home_apps(cx),
         Screen::Advanced => advanced(cx),
         Screen::Files => files(cx),
         Screen::FileInfo => file_info(cx),
@@ -4161,6 +4162,7 @@ pub fn backup_job(cx: &Ctx) -> Frame {
 const APPS_TITLE: Text = tri("应用", "應用", "Apps");
 const PLUGINS_TITLE: Text = tri("插件", "插件", "Plugins");
 const PLUGINS_SOON: Text = tri("敬请期待", "敬請期待", "Coming soon");
+const APPS_SOON: Text = tri("应用还没做好", "應用還沒做好", "Apps aren't ready yet");
 
 /// Every app the desktop carries, in one list. The home page's apps row
 /// opens this page; a touch on a row opens the page that app's icon on the
@@ -4204,8 +4206,8 @@ pub fn plugins(cx: &Ctx) -> Frame {
 /// The home page's arrangement, changed here: its title, the entries under
 /// their headings, and the ways to add a group, put entries back or start
 /// over. An entry is held to move it; the buttons at the row's end and the
-/// four at the foot stand where they belong, and only the new group and the
-/// reset answer yet.
+/// four at the foot stand where they belong, and each of the four leads
+/// somewhere: the two that add open a page, the other two work here.
 pub fn home_arrange(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let mut c = long_page(cx);
@@ -4310,7 +4312,7 @@ pub fn home_arrange(cx: &Ctx) -> Frame {
     ]);
     out.extend(hits(&foot.rows, &[
         Action::NewHomeGroup,
-        Action::Idle,
+        Action::Open(Screen::HomeApps),
         Action::Open(Screen::HomeAdd),
         Action::AskResetHome,
     ]));
@@ -4344,6 +4346,8 @@ fn entry_look(id: &str, l: Lang) -> Option<(&'static str, Rgba, Icon)> {
 /// they are known by: a touch puts one back where it stands, and the page
 /// that arranges them shows it again. An entry taken off and later brought
 /// back by a version of the code that knows it again stands here too.
+/// This is the page the arrangement's 添加页面 row opens: the recovery's
+/// own pages, not the desktop's apps.
 pub fn home_add(cx: &Ctx) -> Frame {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
     let mut c = long_page(cx);
@@ -4370,6 +4374,17 @@ pub fn home_add(cx: &Ctx) -> Frame {
     let block = widgets::list(&mut c, t, f, top, &rows);
     out.extend(hits(&block.rows, &left.iter().map(|entry| Action::ShowHome { id: entry.0 }).collect::<Vec<_>>()));
     Frame::new(t, fit(c, t, block.bottom), out, title, top)
+}
+
+/// The desktop's apps, to be put on the home page as entries of their own.
+/// The page is here so the row that opens it leads somewhere; what it will
+/// list is not built, and it says so in the middle of an empty page.
+pub fn home_apps(cx: &Ctx) -> Frame {
+    let (t, f, l) = (cx.t, cx.f, cx.state.lang);
+    let m = &t.m;
+    let mut c = page(cx);
+    c.text_center(&f.body, l.pick(APPS_SOON), m.w as f32 / 2.0, m.h as f32 / 2.0, m.sub_px, t.pal.subtitle);
+    Frame::new(t, c, Vec::new(), l.pick(texts::arrange::ADD_APPS), m.content_top)
 }
 
 /// Tools for the experienced: files, a terminal, the logs, the partitions

@@ -1377,6 +1377,34 @@ mod tests {
     }
 
     #[test]
+    fn each_of_the_four_at_the_foot_of_the_arrangement_leads_somewhere() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::HomeArrange, W, H, PPD);
+        let foot: Vec<Action> = app
+            .frame(&f, &i)
+            .hits
+            .iter()
+            .map(|h| h.action)
+            .filter(|a| {
+                matches!(
+                    a,
+                    Action::NewHomeGroup | Action::Open(Screen::HomeAdd) | Action::Open(Screen::HomeApps) | Action::AskResetHome
+                )
+            })
+            .collect();
+        assert_eq!(
+            foot,
+            [
+                Action::NewHomeGroup,
+                Action::Open(Screen::HomeApps),
+                Action::Open(Screen::HomeAdd),
+                Action::AskResetHome,
+            ],
+            "a group is made here, the two ways of adding have pages of their own, and the reset asks first"
+        );
+    }
+
+    #[test]
     fn an_entry_taken_off_the_page_is_put_back_where_it_stood() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::HomeArrange, W, H, PPD);

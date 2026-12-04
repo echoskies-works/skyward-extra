@@ -179,8 +179,13 @@ pub enum Screen {
     /// start over.
     HomeArrange,
     /// The entries the arrangement leaves off the home page, to be put
-    /// back where they stand.
+    /// back where they stand. These are the recovery's own pages: install,
+    /// decrypt, the apps list and the rest.
     HomeAdd,
+    /// The desktop's apps, to be put on the home page as entries of their
+    /// own. Only the page itself stands so far: what it will list is not
+    /// built.
+    HomeApps,
     /// Tools for the experienced: files, a terminal, the logs.
     Advanced,
     Files,
