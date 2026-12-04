@@ -1,12 +1,12 @@
 //! The panel a finger pulls down from the status bar: the control centre in
-//! a solid card at the top, and the notices under it, both floating on the
-//! page as it stands.
+//! a solid card at the top, and the notices under it, the whole of it laid
+//! on a dark veil over the page.
 //!
-//! It is an overlay, not a page: it stands over whatever is shown without
-//! taking the page away, and the status bar stays where it is, whole, over
-//! its top edge. What it is pulled to is how far down it stands — nought
-//! put away, one all the way — and the finger moves it one for one, as the
-//! lock is moved up.
+//! It is a page of its own that comes down from the top of the screen as the
+//! lock goes up: its whole face moves with the finger, so what has not come
+//! down yet is still the page under it, and the veil it carries darkens
+//! whatever it has covered. What it is pulled to is how far it has come —
+//! nought put away, one all the way — and the finger moves it one for one.
 
 use super::*;
 use crate::icons::{self, Icon};
@@ -63,6 +63,10 @@ const CARD_BAR_H_DP: f32 = 3.0;
 const BODY_TOP_DP: f32 = 10.0;
 const CLEAR_H_DP: f32 = 30.0;
 const CLEAR_GAP_DP: f32 = 8.0;
+/// The dark the panel lays over the page it covers: black, a little under
+/// half of it left through, so what stands under the panel is still there
+/// to be seen while nothing is read through it twice.
+const VEIL_ALPHA: u8 = 140;
 
 /// The eight keys of the control centre, in the order shown. Each has a
 /// backend already in the tree: nothing here is a switch that only looks
@@ -121,12 +125,15 @@ pub(super) const SHADE_KEYS: [(ShadeKey, Icon, Text); 8] = [
 /// Where the panel's parts stand on this screen, in pixels.
 #[derive(Clone, Debug)]
 pub(super) struct ShadeGeom {
-    /// The status bar's foot: where the panel begins.
+    /// The status bar's foot: where the panel's own words begin. The panel
+    /// itself begins at the screen's top, since it comes down over the bar.
     pub top: f32,
-    /// The control centre's card, floating on the page: the same kind of
+    /// The control centre's card, floating on the veil: the same kind of
     /// card the notices below it stand in, the same room from the screen's
     /// edges.
     pub card: Rect,
+    /// How much of the panel stands below the status bar's foot, and below
+    /// the cards: the two of them and the foot's own strip make the page.
     pub head_h: f32,
     pub body_h: f32,
     pub bright: Rect,
@@ -136,8 +143,10 @@ pub(super) struct ShadeGeom {
 }
 
 impl ShadeGeom {
+    /// How tall the panel is: the whole screen, the status bar's own strip
+    /// included, since it comes down over that too.
     pub(super) fn panel_h(&self) -> f32 {
-        self.head_h + self.body_h
+        self.top + self.head_h + self.body_h
     }
 }
 
@@ -399,9 +408,11 @@ impl App {
     }
 
     /// The panel over the page: the control centre's card, and the notices
-    /// under it, both on the page as it stands. Its top edge is the status
-    /// bar's foot, so the bar stays whole over it however far it is pulled.
-    pub(super) fn compose_shade(&mut self, out: &mut Canvas, f: &Fonts, now: u64) {
+    /// under it, the whole page of them laid on a veil that darkens what it
+    /// has covered. It comes down from the top of the screen with the
+    /// finger, as the lock goes up: the page under it stays where it is, and
+    /// the part of the panel still above the screen is not seen at all.
+    pub(super) fn compose_shade(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64) {
         if self.shade.is_none() {
             return;
         }
@@ -420,42 +431,46 @@ impl App {
             }
         }
         let geom = self.shade_geom();
-        // The panel hangs from the status bar's foot and grows down from it:
-        // how much of it is out is how tall the window it shows through is.
-        // Its parts stand where they always stand, so pulling it down shows
-        // the top of it first — the card's own top edge, the brightness, the
-        // keys — and the notices only once there is room for them.
-        let top = geom.top.round() as i32;
-        let seen = (geom.panel_h() * open).round() as i32;
-
-        let want = seen.min(geom.panel_h() as i32);
-        if want <= 0 || top >= out.h as i32 {
-            return;
-        }
-        // The panel mixed into the page once, at the size it will be pulled
-        // to. Laid rather than put: the card rounds away from its corners,
-        // so the page has to show through where the card is not — and that
-        // is the mix this keeps, so the frames after it are a copy.
+        // The panel is one page, mixed into the page it covers once, at the
+        // size it will be pulled to. Laid rather than put: what the panel
+        // does not draw — the card rounds away from its corners — still
+        // shows the veil, and the page under it, so the frames after it are
+        // a copy moved whole.
         if self.shade.as_ref().is_some_and(|s| s.blend.is_none()) {
             let (head, body) = match self.shade.as_ref() {
                 Some(s) => (s.head.as_ref(), s.body.as_ref()),
                 None => (None, None),
             };
             let mut blend = Canvas::new(out.w, out.h);
-            blend.put_rows(out, top, top + geom.panel_h() as i32, top);
+            blend.put_rows(out, 0, geom.panel_h() as i32, 0);
             if let Some(head) = head {
-                blend.lay_rows(head, 0, top, geom.head_h as i32, 1.0);
+                blend.lay_rows(head, 0, 0, head.h as i32, 1.0);
             }
             if let Some(body) = body {
-                blend.lay_rows(body, 0, top + geom.head_h as i32, body.h as i32, 1.0);
+                blend.lay_rows(body, 0, (geom.top + geom.head_h) as i32, body.h as i32, 1.0);
             }
             if let Some(shade) = self.shade.as_mut() {
                 shade.blend = Some(blend);
             }
         }
+        let slide = self.shade_slide(open);
         if let Some(blend) = self.shade.as_ref().and_then(|s| s.blend.as_ref()) {
-            out.put_rows(blend, top, top + want, top);
+            out.put_rows(blend, 0, geom.panel_h() as i32, slide.round() as i32);
         }
+        // Come all the way down, the panel has taken the whole screen, the
+        // status bar's strip with it: the time and the battery are put back
+        // over it in the light ink the veil asks for. On the way down they
+        // go under the panel with the page, as the lock's do.
+        if open > 0.98 {
+            let t = self.theme();
+            widgets::status_bar(out, &t, f, &self.bar(clock, info), crate::pages::DESKTOP_STATUS, true);
+        }
+    }
+
+    /// How far the panel's top stands above the screen's, in pixels: nought
+    /// come all the way down, the whole of it put away at `-panel_h`.
+    pub(super) fn shade_slide(&self, open: f32) -> f32 {
+        -((1.0 - open.clamp(0.0, 1.0)) * self.shade_geom().panel_h())
     }
 
     /// Draw the panel's two parts whole onto canvases of their own, ready to
@@ -469,16 +484,19 @@ impl App {
         let top = geom.top;
 
         let w = m.w;
-        let mut head = Canvas::new(w, geom.head_h as u32);
-        // The card floats straight on the page, as the notices below do:
-        // no sheet of dark under either, and no shadow around either. A veil
-        // here showed as one dark rectangle on the wallpaper behind it, and a
-        // shadow on a card that stands over its own page reads as a second
-        // edge drawn round the first — the corners are the edge.
+        let veil = Rgba::rgb(0, 0, 0).with_alpha(VEIL_ALPHA);
+        // The head runs from the screen's own top, the status bar's strip
+        // included, so the veil darkens that too and the panel moves whole.
+        let mut head = Canvas::new(w, (top + geom.head_h) as u32);
+        head.clear(veil);
+        // The card floats straight on the veil, as the notices below do: no
+        // sheet of dark under either, and no shadow around either. A shadow
+        // on a card that stands over its own veil reads as a second edge
+        // drawn round the first — the corners are the edge.
         let card = geom.card;
         head.fill_round_rect(
             card.x,
-            card.y - top,
+            card.y,
             card.w,
             card.h,
             m.card_radius,
@@ -488,12 +506,12 @@ impl App {
             &mut head,
             Icon::Sun,
             geom.sun.0,
-            geom.sun.1 - top,
+            geom.sun.1,
             m.dp(SUN_DP),
             pal.subtitle,
         );
         let b = geom.bright;
-        let (bx, by, bw, bh) = (b.x, b.y - top, b.w, b.h);
+        let (bx, by, bw, bh) = (b.x, b.y, b.w, b.h);
         let level = self.state.brightness.clamp(0.0, 1.0);
         head.fill_round_rect(bx, by, bw, bh, bh / 2.0, pal.track);
         head.fill_round_rect(bx, by, bw * level, bh, bh / 2.0, pal.accent);
@@ -513,12 +531,12 @@ impl App {
             } else {
                 pal.subtitle
             };
-            head.fill_round_rect(r.x, r.y - top, r.w, r.h, m.dp(TILE_R_DP), fill);
+            head.fill_round_rect(r.x, r.y, r.w, r.h, m.dp(TILE_R_DP), fill);
             icons::glyph(
                 &mut head,
                 *icon,
                 r.x + r.w / 2.0,
-                r.y - top + r.h / 2.0,
+                r.y + r.h / 2.0,
                 m.dp(TILE_GLYPH_DP),
                 ink,
             );
@@ -526,13 +544,14 @@ impl App {
                 &f.status,
                 lang.pick(*label),
                 lr.x + lr.w / 2.0,
-                lr.y - top + lr.h / 2.0,
+                lr.y + lr.h / 2.0,
                 m.dp(TILE_LABEL_DP),
                 pal.subtitle,
             );
         }
 
         let mut body = Canvas::new(w, geom.body_h as u32);
+        body.clear(veil);
         let body_top = top + geom.head_h;
         let margin = m.margin;
         let card_w = w as f32 - 2.0 * margin;
@@ -642,10 +661,11 @@ impl App {
                 self.tracker.add(now, y);
                 self.stir(now);
                 let open = self.shade_open(now);
+                let slide = self.shade_slide(open);
                 // Short of out whole, the panel covers only the top of the
                 // screen: a finger below where it ends is a finger on the page
                 // meant for putting it away, as one on the page of a sheet is.
-                if open < 1.0 && y > geom.top + geom.panel_h() * open {
+                if open < 1.0 && y > geom.panel_h() * open {
                     self.shade_away(now);
                     return fx;
                 }
@@ -657,22 +677,26 @@ impl App {
                     self.drag = Drag::Shade { last: y, bar };
                     return fx;
                 }
-                if let Some(i) = geom.tiles.iter().position(|(r, _)| r.contains(x, y)) {
+                // The panel's parts are laid where they stand when it is
+                // whole, and the finger finds them where the panel has moved
+                // them to.
+                let at = y - slide;
+                if let Some(i) = geom.tiles.iter().position(|(r, _)| r.contains(x, at)) {
                     fx.extend(self.shade_key(SHADE_KEYS[i].0, now));
                     self.shade_gone();
                     return fx;
                 }
-                if geom.bright.contains(x, y) {
+                if geom.bright.contains(x, at) {
                     self.set_slider(&t, Slider::Brightness, geom.bright, x);
                     self.drag = Drag::Slider(Slider::Brightness, geom.bright);
                     return fx;
                 }
-                if !self.notifier.is_empty() && geom.clear.contains(x, y) {
+                if !self.notifier.is_empty() && geom.clear.contains(x, at) {
                     self.notifier.clear();
                     self.shade_gone();
                     return fx;
                 }
-                if let Some(action) = self.shade_card_at(y) {
+                if let Some(action) = self.shade_card_at(at) {
                     self.shade_away(now);
                     fx.extend(self.act(action, now));
                     return fx;

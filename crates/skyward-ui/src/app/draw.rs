@@ -256,7 +256,7 @@ impl App {
         // The panel pulled down from the status bar comes over the page and
         // the tasks, and under the lock: with the phone locked it is not out
         // at all, so a finger cannot reach what it would not see.
-        self.compose_shade(out, f, now);
+        self.compose_shade(out, f, info, clock, now);
         // The lock comes over the page, the charging screen and the tasks:
         // nothing any of them puts over another comes over the lock, and the
         // page under it is left as it was.
