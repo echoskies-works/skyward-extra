@@ -1608,12 +1608,16 @@ pub fn sheet_keys(c: &mut Canvas, t: &Theme, f: &Fonts, cy: f32, labels: &[&str]
     let w = (m.w as f32 - m.margin * 2.0 - gap * (n - 1.0)) / n;
     let h = m.dp(SHEET_KEY_H);
     let top = cy - h / 2.0;
+    // A sheet's key stands on the card, so it takes the ground the card
+    // is not: on a light page the key has no card under it, and the white
+    // a row would wear is what sets it off the page.
+    let fill = if t.dark { t.pal.track } else { t.pal.card };
     labels
         .iter()
         .enumerate()
         .map(|(k, label)| {
             let x = m.margin + k as f32 * (w + gap);
-            c.fill_round_rect(x, top, w, h, m.dp(SHEET_KEY_RADIUS), t.pal.track);
+            c.fill_round_rect(x, top, w, h, m.dp(SHEET_KEY_RADIUS), fill);
             c.text_center(&f.label, label, x + w / 2.0, cy, m.row_title_px, t.pal.info);
             Rect::new(x, top, w, h)
         })
