@@ -1710,7 +1710,7 @@ fn main() -> Result<()> {
     // The panel mid-gesture, to set beside recordings of the same moves.
     // The moments: what the panel shows part way through a move, so a
     // recording of the same move can be set beside it.
-    let moments: [Moment; 46] = [
+    let moments: [Moment; 48] = [
         // A page pulled off the screen by its foot, the desktop come in
         // under it, and the page folding back into its icon. Two runs:
         //
@@ -1758,6 +1758,20 @@ fn main() -> Result<()> {
             pull_desk(app, f, by)
         }),
         ("00-18-desk-up-5-light", Screen::Desktop, false, &|app, f| hold_desk(app, f)),
+        // The recovery page given a name of its own, the switch that carries
+        // it to the desktop left on: the word under the gear is the
+        // arrangement's rather than the code's. The phone's own name for a
+        // toolbox, so the two languages read as they would on either.
+        ("00-19-desk-named-light", Screen::Desktop, false, &|app, _| {
+            app.state.home.title = app.state.lang.among("工具箱", "工具箱", "Toolbox").to_string();
+            app.refresh();
+            0
+        }),
+        ("00-19-desk-named-dark", Screen::Desktop, true, &|app, _| {
+            app.state.home.title = app.state.lang.among("工具箱", "工具箱", "Toolbox").to_string();
+            app.refresh();
+            0
+        }),
         // The power menu over the desktop, brought up the way the panel
         // brings it: power and volume up together, then the common card
         // rising over a softened page. Four whole rows, not the old five.
