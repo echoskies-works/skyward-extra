@@ -1394,6 +1394,8 @@ usb_drive_format = "Usa una unidad USB con formato FAT32 o exFAT. {why}"
 
 [arrange]
 title = "Título"
+title_on_desktop = "Usar el título también en el escritorio"
+title_on_desktop_note = "Desactivado, el icono del escritorio conserva su nombre."
 hint = "Mantén pulsada una entrada para moverla o quítala para ocultarla de la página."
 move_here = "(Mueve una entrada aquí)"
 remove = "Quitar"

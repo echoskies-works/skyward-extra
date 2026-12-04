@@ -1380,6 +1380,8 @@ usb_drive_format = "请使用 FAT32 或 exFAT 格式的 U 盘。{why}"
 
 [arrange]
 title = "标题"
+title_on_desktop = "标题也应用至桌面图标名称"
+title_on_desktop_note = "关闭后，桌面上的图标仍用原来的名字。"
 hint = "长按移动选项即可改变其位置，也可以移除选项以使其不可见。"
 move_here = "（移动选项至此）"
 remove = "移除"

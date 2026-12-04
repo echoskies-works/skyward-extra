@@ -1380,6 +1380,8 @@ usb_drive_format = "FAT32 または exFAT でフォーマットした USB ドラ
 
 [arrange]
 title = "タイトル"
+title_on_desktop = "タイトルをデスクトップのアイコン名にも使う"
+title_on_desktop_note = "オフにすると、デスクトップのアイコンは元の名前のままになります。"
 hint = "項目を長押しして移動します。削除するとページに表示されなくなります。"
 move_here = "（項目をここへ移動）"
 remove = "削除"

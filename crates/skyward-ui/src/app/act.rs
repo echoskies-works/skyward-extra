@@ -275,6 +275,15 @@ impl App {
                 self.state.follow_system_zone.toggle();
                 self.refresh();
             }
+            // The name the desktop calls the recovery by follows the page's
+            // title where it is asked to. The arrangement is written the
+            // moment it changes, as every other change to it is, so the
+            // choice outlives the run.
+            Action::Toggle(Switch::TitleOnDesktop) => {
+                self.state.home.title_on_desktop = !self.state.home.title_on_desktop;
+                self.refresh();
+                return vec![Effect::SaveHome];
+            }
             Action::Toggle(switch) => {
                 let on = match switch {
                     Switch::Vibrate => &mut self.state.vibrate,
@@ -288,7 +297,9 @@ impl App {
                     Switch::ClockTicking => &mut self.state.clock_ticking,
                     Switch::ClockTickingBackground => &mut self.state.clock_ticking_background,
                     Switch::Mute => &mut self.state.muted,
-                    Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
+                    Switch::Wlan | Switch::SystemTimeZone | Switch::TitleOnDesktop => {
+                        unreachable!("the switch is turned above")
+                    }
                 };
                 *on = !*on;
                 let now_on = *on;
@@ -1395,6 +1406,19 @@ mod tests {
         assert_eq!(fx, vec![Effect::SaveHome], "gone, the arrangement is written at once");
         assert_eq!(app.state.home.groups.len(), at, "the group made here is gone");
         assert!(app.state.home.groups.iter().all(|g| g.id != "g1"));
+    }
+
+    #[test]
+    fn the_switch_that_names_the_desktop_is_written_where_it_stands() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::HomeArrange, W, H, PPD);
+        assert!(app.state.home.title_on_desktop, "a phone named here is named on its desktop too");
+        let fx = tap(&mut app, &f, &i, Action::Toggle(Switch::TitleOnDesktop));
+        assert_eq!(fx, vec![Effect::SaveHome], "the choice is written at once");
+        assert!(!app.state.home.title_on_desktop);
+        let fx = tap(&mut app, &f, &i, Action::Toggle(Switch::TitleOnDesktop));
+        assert_eq!(fx, vec![Effect::SaveHome]);
+        assert!(app.state.home.title_on_desktop, "and follows a second touch the same way");
     }
 
     #[test]

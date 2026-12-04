@@ -1380,6 +1380,8 @@ usb_drive_format = "請使用 FAT32 或 exFAT 格式的 USB 隨身碟。{why}"
 
 [arrange]
 title = "標題"
+title_on_desktop = "標題也套用至桌面圖示名稱"
+title_on_desktop_note = "關閉後，桌面上的圖示仍用原來的名稱。"
 hint = "長按移動選項即可改變其位置，也可以移除選項以使其不可見。"
 move_here = "（移動選項至此）"
 remove = "移除"

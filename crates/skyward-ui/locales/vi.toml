@@ -1387,6 +1387,8 @@ usb_drive_format = "Hãy dùng ổ USB định dạng FAT32 hoặc exFAT. {why}"
 
 [arrange]
 title = "Tiêu đề"
+title_on_desktop = "Dùng tiêu đề cho cả tên biểu tượng trên màn hình chính"
+title_on_desktop_note = "Khi tắt, biểu tượng trên màn hình chính vẫn giữ tên riêng."
 hint = "Giữ một mục để di chuyển, hoặc gỡ bỏ để ẩn khỏi trang."
 move_here = "(Di chuyển mục đến đây)"
 remove = "Gỡ bỏ"

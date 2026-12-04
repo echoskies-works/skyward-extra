@@ -1557,6 +1557,8 @@ usb_drive_format = "Use a USB drive formatted as FAT32 or exFAT. {why}"
 
 [arrange]
 title = "Title"
+title_on_desktop = "Use the title on the desktop too"
+title_on_desktop_note = "Off, the desktop's icon keeps its own name."
 hint = "Hold an entry to move it, or remove it to keep it off the page."
 move_here = "(Move an entry here)"
 remove = "Remove"

@@ -1387,6 +1387,8 @@ usb_drive_format = "Nutze einen USB-Stick, der mit FAT32 oder exFAT formatiert i
 
 [arrange]
 title = "Titel"
+title_on_desktop = "Titel auch als Name des Desktop-Symbols"
+title_on_desktop_note = "Aus: Das Symbol auf dem Desktop behält seinen eigenen Namen."
 hint = "Halten Sie einen Eintrag gedrückt, um ihn zu verschieben, oder entfernen Sie ihn, um ihn auszublenden."
 move_here = "(Eintrag hierher verschieben)"
 remove = "Entfernen"

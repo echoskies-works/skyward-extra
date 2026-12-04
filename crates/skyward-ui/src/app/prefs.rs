@@ -53,6 +53,8 @@ pub enum Switch {
     /// The phone is silent. Nothing sounds either way yet: the panel only
     /// draws the media volume in its grey rather than the accent.
     Mute,
+    /// The recovery home's title is the name the desktop's icon goes by too.
+    TitleOnDesktop,
 }
 
 /// How long the screen stays on with nothing touched, in milliseconds, in

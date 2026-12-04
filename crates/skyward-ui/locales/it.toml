@@ -1394,6 +1394,8 @@ usb_drive_format = "Usa un'unità USB formattata in FAT32 o exFAT. {why}"
 
 [arrange]
 title = "Titolo"
+title_on_desktop = "Usa il titolo anche sul desktop"
+title_on_desktop_note = "Disattivato, l'icona del desktop mantiene il suo nome."
 hint = "Tieni premuta una voce per spostarla, o rimuovila per nasconderla dalla pagina."
 move_here = "(Sposta qui una voce)"
 remove = "Rimuovi"

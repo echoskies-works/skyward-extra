@@ -6,6 +6,9 @@
 //! How an entry is drawn and what a touch on it does stay in the code, so a
 //! change of look needs no change of file. Groups carry no names: one the
 //! page makes is known by its number alone, and draws under no heading.
+//! The page's own title is kept here as well, so the name a phone is given
+//! reads in the same file as the order of what it shows — and with it
+//! whether the desktop's icon answers to that name too.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -28,6 +31,10 @@ pub struct Rechome {
     pub version: u32,
     /// The page's title; empty stands for the one the recovery starts with.
     pub title: String,
+    /// Whether the title is the name the desktop calls the recovery's icon
+    /// by too. On from the start: a phone named here is named everywhere,
+    /// and the switch is there for the phone that wants the two apart.
+    pub title_on_desktop: bool,
     pub groups: Vec<Group>,
 }
 
@@ -92,7 +99,7 @@ pub const HOME_ENTRIES: [Entry; 13] = [
 
 impl Default for Rechome {
     fn default() -> Self {
-        Rechome { version: VERSION, title: String::new(), groups: Vec::new() }
+        Rechome { version: VERSION, title: String::new(), title_on_desktop: true, groups: Vec::new() }
     }
 }
 
@@ -428,6 +435,26 @@ mod tests {
         let back = Rechome::read(&page.text()).unwrap();
         assert_eq!(back, page);
         assert!(back.known());
+    }
+
+    #[test]
+    fn a_file_from_before_the_desktop_carried_the_title_reads_as_carrying_it() {
+        // The switch is younger than the file: a phone that never chose
+        // keeps its title and its desktop's name together.
+        let text = r#"{"version":1,"title":"","groups":[]}"#;
+        let page = Rechome::read(text).unwrap();
+        assert!(page.title_on_desktop);
+    }
+
+    #[test]
+    fn the_desktop_may_keep_a_name_of_its_own() {
+        let mut page = Rechome::of(&ENTRIES);
+        page.title = "我的工具箱".into();
+        page.title_on_desktop = false;
+        let back = Rechome::read(&page.text()).unwrap();
+        assert_eq!(back, page, "the switch goes round the file with the title");
+        assert_eq!(back.title, "我的工具箱");
+        assert!(!back.title_on_desktop);
     }
 
     #[test]

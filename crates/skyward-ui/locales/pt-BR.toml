@@ -1394,6 +1394,8 @@ usb_drive_format = "Use um drive USB formatado em FAT32 ou exFAT. {why}"
 
 [arrange]
 title = "Título"
+title_on_desktop = "Usar o título também na área de trabalho"
+title_on_desktop_note = "Desativado, o ícone da área de trabalho mantém o próprio nome."
 hint = "Segure uma entrada para movê-la ou remova-a para ocultá-la da página."
 move_here = "(Mova uma entrada para cá)"
 remove = "Remover"

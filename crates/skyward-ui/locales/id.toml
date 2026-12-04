@@ -1380,6 +1380,8 @@ usb_drive_format = "Gunakan drive USB berformat FAT32 atau exFAT. {why}"
 
 [arrange]
 title = "Judul"
+title_on_desktop = "Pakai judul di layar utama juga"
+title_on_desktop_note = "Nonaktif, ikon di layar utama tetap memakai namanya sendiri."
 hint = "Tahan entri untuk memindahkannya, atau hapus agar tidak tampil di halaman."
 move_here = "(Pindahkan entri ke sini)"
 remove = "Hapus"

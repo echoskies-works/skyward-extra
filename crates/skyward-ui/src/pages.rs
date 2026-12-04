@@ -437,6 +437,17 @@ pub const DESKTOP_STATUS: Rgba = Rgba::rgb(224, 224, 224);
 /// own out. The status bar is drawn over the desktop as it is over every
 /// page, so the time, the battery and the WLAN stay in view.
 ///
+/// The name under a desktop icon: the recovery page's own title where the
+/// arrangement says the desktop answers to it, and the app's own name where
+/// it does not. An empty title is no name yet, so the two stand as they
+/// were rather than the icon losing its word.
+fn desk_name<'a>(s: &'a State, app: &DeskApp, l: Lang) -> &'a str {
+    match app.opens {
+        Opens::Page(Screen::Home) if s.home.title_on_desktop && !s.home.title.is_empty() => &s.home.title,
+        _ => l.pick(app.name),
+    }
+}
+
 /// A screen holds one page of icons. More than fit wait on the page to the
 /// right: the desktop turns sideways, the way a phone's own does, rather
 /// than running on downwards. A row of dots at the foot says how many pages
@@ -519,7 +530,7 @@ pub fn desktop(cx: &Ctx) -> Frame {
         let (lit, deep) = (mix(app.color, ink, 0.14), mix(app.color, DESKTOP_BG, 0.10));
         icons::tile_graded(&mut c, x0, y0, tile, lit, deep);
         icons::glyph(&mut c, app.icon, x, cy, tile * 0.64, ink);
-        c.text_center(&f.label, l.pick(app.name), x, cy + tile / 2.0 + m.dp(12.5), m.dp(12.3), ink);
+        c.text_center(&f.label, desk_name(cx.state, app, l), x, cy + tile / 2.0 + m.dp(12.5), m.dp(12.3), ink);
         // The whole cell answers a touch, as a phone's desktop icon does —
         // including the ones with nothing behind them, which answer by
         // stopping rather than by opening.
@@ -4207,7 +4218,15 @@ pub fn home_arrange(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::arrange::TITLE)).trail(Trail::Value(title)),
     ]);
     out.push(Hit { rect: head.rows[0], action: Action::Idle });
-    let mut y = widgets::footnote(&mut c, t, f, head.bottom, l.pick(texts::arrange::HINT));
+    // Whether the name goes with the phone onto its desktop: a card of its
+    // own under the title, holding no icon — the title is the only thing
+    // it is about, and the word under it says what leaving it off does.
+    let follow = Row::new(l.pick(texts::arrange::TITLE_ON_DESKTOP))
+        .subtitle(l.pick(texts::arrange::TITLE_ON_DESKTOP_NOTE))
+        .trail(Trail::Switch(s.home.title_on_desktop));
+    let named = widgets::list(&mut c, t, f, head.bottom + t.m.card_gap, &[follow]);
+    out.extend(hits(&named.rows, &[Action::Toggle(Switch::TitleOnDesktop)]));
+    let mut y = widgets::footnote(&mut c, t, f, named.bottom, l.pick(texts::arrange::HINT));
     for (index, group) in ordered(&s.home.groups) {
         // The entries shown, with the place each holds in the group. One the
         // code no longer knows is left out of this page as of the home page.
@@ -6283,5 +6302,19 @@ mod tests {
         let mut r = job(true, true);
         r.at = Some(at(0, 200, 400, false));
         assert_eq!((0..2).map(|k| part_state(Lang::Hant, &r, k)).collect::<Vec<_>>(), ["正在還原 50%", "已驗證"]);
+    }
+
+    /// The word under the desktop's gear: the arrangement's where the phone
+    /// asked its two names to be one, the code's where it did not, and the
+    /// code's again while there is no name to carry.
+    #[test]
+    fn the_desktop_names_the_recovery_after_the_page_when_asked_to() {
+        let (l, app) = (Lang::Hans, &DESKTOP_APPS[0]);
+        let mut s = State::default();
+        assert_eq!(desk_name(&s, app, l), "恢复模式", "an unnamed page leaves the icon its own name");
+        s.home.title = "工具箱".into();
+        assert_eq!(desk_name(&s, app, l), "工具箱", "the name goes with the phone to its desktop");
+        s.home.title_on_desktop = false;
+        assert_eq!(desk_name(&s, app, l), "恢复模式", "told apart, the two keep their own");
     }
 }
