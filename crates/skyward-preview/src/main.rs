@@ -1039,7 +1039,7 @@ fn main() -> Result<()> {
     let adding = |app: &mut App, name: &str, security: Security, field: Field, choosing: bool| {
         app.state.adding = Some(Adding { name: name.into(), security, field, choosing });
     };
-    let pages: [PageShot; 199] = [
+    let pages: [PageShot; 201] = [
         ("11-install-light-locked", Screen::Install, false, &|app| {
             app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         }),
@@ -1214,8 +1214,8 @@ fn main() -> Result<()> {
         // page's last group, which keeps no 删除分组 of its own.
         ("49-arrange-one-light", Screen::HomeArrange, false, &|app| arrange_one(app)),
         ("49-arrange-one-dark", Screen::HomeArrange, true, &|app| arrange_one(app)),
-        // The page that puts back what the arrangement leaves out, shown
-        // with three entries taken off the page.
+        // 添加页面: the recovery's own pages the arrangement leaves off the
+        // home page, shown with three of them taken off.
         ("49-add-light", Screen::HomeAdd, false, &|app| {
             for id in ["install", "decrypt", "apps"] {
                 app.state.home.hide(id);
@@ -1226,6 +1226,10 @@ fn main() -> Result<()> {
                 app.state.home.hide(id);
             }
         }),
+        // The page the arrangement's 添加应用 row opens: there to be led to,
+        // with nothing on it yet past the word that says so.
+        ("49-apps-light", Screen::HomeApps, false, &|_| {}),
+        ("49-apps-dark", Screen::HomeApps, true, &|_| {}),
         ("49-advanced-light", Screen::Advanced, false, &|_| {}),
         ("50-files-light", Screen::Files, false, &|app| app.set_files("/".into(), Ok(sample_root()), LISTED)),
         ("51-files-dark", Screen::Files, true, &|app| app.set_files("/".into(), Ok(sample_root()), LISTED)),
