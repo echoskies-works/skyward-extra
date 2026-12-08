@@ -107,6 +107,11 @@ pub struct DeviceConfig {
     /// libraries it needs.
     #[serde(default)]
     pub logd: Option<Logd>,
+    /// Libraries of the phone's own partitions that the recovery's own
+    /// library folder lacks, put there before the programs that use the
+    /// phone's keys start.
+    #[serde(default)]
+    pub libraries: Option<Libraries>,
     /// Files the phone's own init hands to an account as it boots, before
     /// the programs that open them start; a recovery runs none of init's
     /// boot actions.
@@ -250,6 +255,14 @@ pub struct Wipe {
 /// The data partition, which the folders erasing takes in are in.
 const DATA: &str = "/data";
 
+/// Whether `path` is written from the top of the tree, as every path a
+/// phone keeps is. `Path::is_absolute` asks for a drive as well on Windows,
+/// where a configuration is still read: the preview tool reads one, and a
+/// packer built there reads the one it is given.
+fn from_the_top(path: &Path) -> bool {
+    path.has_root()
+}
+
 /// The vibration motor, played through the kernel's force-feedback events:
 /// its click, a waveform its driver keeps or one made from samples at the
 /// motor's resonant frequency, which the driver plays as they are given,
@@ -288,6 +301,15 @@ pub struct Logd {
     /// Libraries of the installed system it loads that the recovery's own
     /// library folder lacks, put there before it is started.
     pub libraries: Vec<String>,
+}
+
+/// Libraries of the phone's own partitions to put beside the recovery's
+/// own before the programs that use the phone's keys start.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Libraries {
+    /// Each an absolute path to the file the phone keeps, which is put
+    /// under the recovery's own library folder as the name it has.
+    pub paths: Vec<String>,
 }
 
 /// Files the phone's own init hands to one account as it boots, each given
@@ -685,6 +707,13 @@ impl DeviceConfig {
                 ensure!(from_the_top(path) && plain && path.file_name().is_some(), "[logd] libraries: {library} is not an absolute path to a file");
             }
         }
+        if let Some(libraries) = &cfg.libraries {
+            for library in &libraries.paths {
+                let path = Path::new(library);
+                let plain = path.components().all(|c| matches!(c, std::path::Component::RootDir | std::path::Component::Normal(_)));
+                ensure!(from_the_top(path) && plain && path.file_name().is_some(), "[libraries] paths: {library} is not an absolute path to a file");
+            }
+        }
         for owners in &cfg.owners {
             for name in [&owners.user, &owners.group] {
                 ensure!(!name.is_empty() && !name.contains(char::is_whitespace), "[[owners]] {name:?} is not an account's name");
@@ -733,15 +762,6 @@ impl DeviceConfig {
         }
         Ok(cfg)
     }
-}
-
-/// Whether `path` begins at the top of the filesystem the configuration
-/// describes, which is the phone's: such a path starts at `/`, and one that
-/// does not is refused. The computer reading the configuration may be a
-/// Windows, where `Path::is_absolute` asks a path for a drive letter and so
-/// says no to every path a phone has.
-fn from_the_top(path: &Path) -> bool {
-    path.has_root()
 }
 
 #[cfg(test)]
@@ -833,6 +853,33 @@ mod tests {
         assert!(with("/mnt/system/system/lib64/libcap.so").is_ok());
         for bad in ["lib64/libcap.so", "/", "/mnt/system/../lib64/libcap.so", ""] {
             assert!(with(bad).is_err(), "{bad} is refused");
+        }
+    }
+
+    #[test]
+    fn a_library_for_the_keys_is_an_absolute_path_to_a_file() {
+        let with = |library: &str| DeviceConfig::parse(&format!("[device]\ncodename = \"x\"\n[libraries]\npaths = [\"{library}\"]\n"));
+        assert!(with("/vendor/lib64/hw/libqtigatekeeper.so").is_ok());
+        for bad in ["vendor/lib64/hw/libqtigatekeeper.so", "/", "/vendor/../lib64/x.so", ""] {
+            assert!(with(bad).is_err(), "{bad} is refused");
+        }
+    }
+
+    #[test]
+    fn haotian_is_given_the_libraries_its_programs_are_linked_against() {
+        let cfg = DeviceConfig::parse(include_str!("../../../devices/haotian.toml")).unwrap();
+        let libraries = cfg.libraries.expect("this system version has no vndk, so the keys' programs need some");
+        assert_eq!(
+            libraries.paths,
+            [
+                "/mnt/system/system/lib64/libvndksupport.so",
+                "/mnt/system/system/lib64/bootstrap/libdl_android.so",
+                "/vendor/lib64/hw/libqtigatekeeper.so",
+                "/vendor/lib64/hw/libEseUtils.so",
+            ]
+        );
+        for other in [include_str!("../../../devices/nezha.toml"), include_str!("../../../devices/ishtar.toml")] {
+            assert_eq!(DeviceConfig::parse(other).unwrap().libraries, None, "this one needs none extra");
         }
     }
 
@@ -953,10 +1000,10 @@ mod tests {
             (include_str!("../../../devices/fuxi.toml"), "OS3.0.309.0.WMCCNXM"),
             (include_str!("../../../devices/nuwa.toml"), "OS3.0.312.0.WMBCNXM"),
             (include_str!("../../../devices/socrates.toml"), "OS3.0.304.0.WMKCNXM"),
-            (include_str!("../../../devices/houji.toml"), "OS3.0.307.0.WNCCNXM"),
+            (include_str!("../../../devices/houji.toml"), "OS4.0.2.0.XNCCNXM"),
             (include_str!("../../../devices/shennong.toml"), "OS3.0.309.0.WNBCNXM"),
             (include_str!("../../../devices/aurora.toml"), "OS3.0.308.0.WNACNXM"),
-            (include_str!("../../../devices/dada.toml"), "OS3.0.307.0.WOCCNXM"),
+            (include_str!("../../../devices/dada.toml"), "OS4.0.4.0.XOCCNXM"),
             (include_str!("../../../devices/haotian.toml"), "OS3.0.309.0.WOBCNXM"),
             (include_str!("../../../devices/xuanyuan.toml"), "OS3.0.314.0.WOACNXM"),
             (include_str!("../../../devices/byron.toml"), "OS3.0.310.0.WAFCNXM"),

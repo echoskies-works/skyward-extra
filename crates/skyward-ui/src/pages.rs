@@ -235,7 +235,7 @@ fn long_page(cx: &Ctx) -> Canvas {
 /// How tall a long page whose content ends at `bottom` is: to the bottom
 /// margin after it, and never shorter than one screen.
 fn fitted(t: &Theme, bottom: f32) -> u32 {
-    ((bottom + t.m.margin * 2.0).ceil() as u32).max(t.m.h)
+    ((bottom + t.m.bottom_margin).ceil() as u32).max(t.m.h)
 }
 
 /// Trim a long page to its content plus the bottom margin, and never shorter
@@ -2473,7 +2473,7 @@ fn home_rows(cx: &Ctx) -> Vec<HomeEntry> {
 /// group entries stand on their own in is drawn first. Groups carry no
 /// headings: the cards stand apart by their gaps, as they do on the home
 /// page.
-fn home_groups(c: &mut Canvas, cx: &Ctx, out: &mut Vec<Hit>, top: f32, entries: &[HomeEntry]) -> f32 {
+fn home_groups(c: &mut Canvas, cx: &Ctx, out: &mut Vec<Hit>, top: f32, entries: &[HomeEntry], active: Option<Screen>) -> f32 {
     let (t, f) = (cx.t, cx.f);
     let mut y = top;
     for (_, group) in ordered(&cx.state.home.groups) {
@@ -2487,7 +2487,10 @@ fn home_groups(c: &mut Canvas, cx: &Ctx, out: &mut Vec<Hit>, top: f32, entries: 
             continue;
         }
         let rows: Vec<Row> = shown.iter().map(|entry| entry.row()).collect();
-        let block = widgets::list(c, t, f, y, &rows);
+        // The page shown beside the list is the one marked, wherever the
+        // arrangement has put it.
+        let marked = active.and_then(|screen| shown.iter().position(|entry| entry.action == Some(Action::Open(screen))));
+        let block = widgets::list_active(c, t, f, y, &rows, marked);
         for (rect, entry) in block.rows.iter().zip(&shown) {
             if let Some(action) = entry.action {
                 out.push(Hit { rect: *rect, action });
@@ -2510,6 +2513,11 @@ fn ordered(groups: &[rechome::Group]) -> Vec<(usize, &rechome::Group)> {
 /// card, then grouped entries. The status bar carries the readings: the
 /// slot, the data partition's lock and the battery's temperature.
 pub fn home(cx: &Ctx) -> Frame {
+    home_with_active(cx, None)
+}
+
+/// [`home`] with `active` screen highlighted for split-pane navigation sidebars.
+pub fn home_with_active(cx: &Ctx, active: Option<Screen>) -> Frame {
     let (t, f, i, l) = (cx.t, cx.f, cx.info, cx.state.lang);
     let mut c = long_page(cx);
     let mut out = Vec::new();
@@ -2555,12 +2563,17 @@ pub fn home(cx: &Ctx) -> Frame {
         rows.push(Row::new(l.pick(texts::systems::SECOND_FAILED)).icon(RED, Icon::Systems).subtitle(why).trail(Trail::Arrow));
         opens.push(Some(Action::Open(Screen::Systems)));
     }
-    let card = widgets::device_card(&mut c, t, f, y, &i.model, &sub, &rows);
+    let card_active = if active == Some(Screen::About) {
+        Some(0)
+    } else {
+        opens.iter().position(|open| active.is_some_and(|a| *open == Some(Action::Open(a)))).map(|k| k + 1)
+    };
+    let card = widgets::device_card_active(&mut c, t, f, y, &i.model, &sub, &rows, card_active);
     out.push(Hit { rect: card.rows[0], action: Action::Open(Screen::About) });
     out.extend(card.rows[1..].iter().zip(&opens).filter_map(|(&rect, open)| open.map(|action| Hit { rect, action })));
     y = card.bottom + t.m.card_gap;
     let entries = home_rows(cx);
-    y = home_groups(&mut c, cx, &mut out, y, &entries);
+    y = home_groups(&mut c, cx, &mut out, y, &entries, active);
     // However little it holds, the page scrolls far enough to fold its bar
     // away.
     let height = fitted(t, y).max(t.m.h + fold.span.ceil() as u32);

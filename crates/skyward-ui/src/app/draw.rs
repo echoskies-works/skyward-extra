@@ -34,12 +34,15 @@ impl App {
     /// it on screen, the rest as they come into view; or, where only some
     /// rows changed, those rows.
     pub fn frame(&mut self, f: &Fonts, info: &DeviceInfo) -> &Frame {
-        self.render(f, info, self.w)
+        let w = self.pane_w();
+        self.render(f, info, w)
     }
 
     /// [`App::frame`], drawing of a page rendered anew only its columns
     /// from the left edge to `wide`.
     fn render(&mut self, f: &Fonts, info: &DeviceInfo, wide: u32) -> &Frame {
+        let w = self.pane_w();
+        let hide_root_back = self.split_active() && self.stack.len() <= 2;
         if self.frame.is_some() && !self.stale.is_empty() {
             let t = self.theme();
             let screen = self.screen();
@@ -66,7 +69,11 @@ impl App {
                     "a page drawn again in part is as tall as it was"
                 );
                 canvas.replace(&fresh.canvas);
-                self.frame = Some(Frame { canvas, ..fresh });
+                let mut frame = Frame { canvas, ..fresh };
+                if hide_root_back {
+                    frame.back = false;
+                }
+                self.frame = Some(frame);
             }
         }
         if self.frame.is_none() {
@@ -75,7 +82,7 @@ impl App {
             let first = self.top().1.max(0.0) as u32;
             let band = Band {
                 rows: (first, first + self.h),
-                cols: (0, wide.min(self.w)),
+                cols: (0, wide.min(w)),
             };
             let cx = Ctx {
                 t: &t,
@@ -89,11 +96,14 @@ impl App {
                 tasks: &self.tasks,
             };
             let mut frame = pages::render(screen, &cx);
+            if hide_root_back {
+                frame.back = false;
+            }
             // A page drawn in part across holds its rows whole, the columns
             // of them drawn on as they are needed.
             self.cols = frame.canvas.cols().end;
-            if self.cols < self.w {
-                let mut whole = Canvas::unfilled(self.w, frame.canvas.h, frame.canvas.held());
+            if self.cols < w {
+                let mut whole = Canvas::unfilled(w, frame.canvas.h, frame.canvas.held());
                 whole.replace(&frame.canvas);
                 frame.canvas = whole;
             }
@@ -111,8 +121,9 @@ impl App {
 
     /// The current page rendered, all of it drawn.
     pub fn whole_frame(&mut self, f: &Fonts, info: &DeviceInfo) -> &Frame {
+        let w = self.pane_w();
         let h = self.frame(f, info).canvas.h;
-        self.draw_cols(f, info, self.w);
+        self.draw_cols(f, info, w);
         self.draw_rows(f, info, 0.0, h as f32);
         self.frame.as_ref().expect("rendered above")
     }
@@ -123,28 +134,29 @@ impl App {
     /// it scrolls into view; that done, make the About page field's dither,
     /// for that page to open without making it. Whether any is left to do.
     pub fn draw_ahead(&mut self, f: &Fonts, info: &DeviceInfo) -> bool {
-        let Some(frame) = &self.frame else {
-            return false;
-        };
+        let w = self.pane_w();
+        let rise = self.field_rise();
+        let Some(frame) = &self.frame else { return false };
         let (held, h) = (frame.canvas.held(), frame.canvas.h);
-        if self.cols < self.w {
-            self.draw_cols(f, info, self.w);
+        if self.cols < w {
+            self.draw_cols(f, info, w);
         } else if held.end < h {
             self.draw_rows(f, info, held.end as f32, (held.end + 1) as f32);
         } else if held.start > 0 {
             self.draw_rows(f, info, (held.start - 1) as f32, held.start as f32);
-        } else if self.dither.is_none() {
-            self.dither = Some(glow::Dither::new(self.w as usize, self.h as usize));
+        } else if self.dither.as_ref().is_none_or(|d| !d.matches(w as usize, self.h as usize, rise)) {
+            self.dither = Some(glow::Dither::rising(w as usize, self.h as usize, rise));
         }
-        self.cols < self.w
+        self.cols < w
             || self.frame.as_ref().is_some_and(|fr| !fr.canvas.whole())
-            || self.dither.is_none()
+            || self.dither.as_ref().is_none_or(|d| !d.matches(w as usize, self.h as usize, rise))
     }
 
     /// Draw the columns of the current page's rows drawn from where they
     /// were drawn to, on to `wide`.
     fn draw_cols(&mut self, f: &Fonts, info: &DeviceInfo, wide: u32) {
-        let wide = wide.min(self.w);
+        let w = self.pane_w();
+        let wide = wide.min(w);
         let Some(frame) = &self.frame else { return };
         if self.cols >= wide {
             return;
@@ -198,13 +210,14 @@ impl App {
         if bands.is_empty() {
             return;
         }
-        self.draw_cols(f, info, self.w);
+        let w = self.pane_w();
+        self.draw_cols(f, info, w);
         let t = self.theme();
         let screen = self.screen();
         for rows in bands {
             let band = Band {
                 rows,
-                cols: (0, self.w),
+                cols: (0, w),
             };
             let cx = Ctx {
                 t: &t,
@@ -285,33 +298,24 @@ impl App {
     }
 
     /// The charging screen, `level` of the way over the page drawn on `out`.
-    fn compose_charging(
-        &mut self,
-        out: &mut Canvas,
-        f: &Fonts,
-        info: &DeviceInfo,
-        level: f32,
-        now: u64,
-    ) {
-        let battery = info
-            .battery
-            .as_ref()
-            .expect("a cable went in on a phone whose battery is read");
-        let (t, lang) = (self.theme(), self.state.lang);
-        if !self
-            .charge_art
-            .as_ref()
-            .is_some_and(|a| a.shows(lang, battery))
-        {
-            self.charge_art = Some(
-                charge::Art::new(f, &t.m, lang, battery)
-                    .expect("the screens' face takes the charging screen's weight"),
-            );
+    fn compose_charging(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, level: f32, now: u64) {
+        let battery = info.battery.as_ref().expect("a cable went in on a phone whose battery is read");
+        let (t, lang) = (self.full_theme(), self.state.lang);
+        if !self.charge_art.as_ref().is_some_and(|a| a.shows(lang, battery)) {
+            self.charge_art = Some(charge::Art::new(f, &t.m, lang, battery).expect("the screens' face takes the charging screen's weight"));
         }
         let since = self.charging.as_ref().map_or(now, |c| c.since);
-        let dither = self
-            .dither
-            .get_or_insert_with(|| glow::Dither::new(out.w as usize, out.h as usize));
+        let dither = match &mut self.split {
+            Some(sp) => sp
+                .charge_dither
+                .get_or_insert_with(|| glow::Dither::new(out.w as usize, out.h as usize)),
+            None => {
+                if self.dither.as_ref().is_none_or(|d| !d.matches(out.w as usize, out.h as usize, 0)) {
+                    self.dither = Some(glow::Dither::new(out.w as usize, out.h as usize));
+                }
+                self.dither.as_mut().expect("inserted above")
+            }
+        };
         let art = self.charge_art.as_ref().expect("drawn above");
         if level >= 1.0 {
             // The screen stands whole: drawn straight onto the panel, tide
@@ -353,18 +357,81 @@ impl App {
     /// title fading as it scrolls, the bar and its title over a scrolled
     /// page, the `<`, the page sliding in or out over or under the page
     /// left, the status bar, any message, and the back cue while a swipe
-    /// from an edge is under way.
-    fn compose_page(
-        &mut self,
-        out: &mut Canvas,
-        f: &Fonts,
-        info: &DeviceInfo,
-        clock: &str,
-        now: u64,
-    ) {
+    /// from an edge is under way. On wide landscape tablets in root view,
+    /// the navigation sidebar is composed on the left and the page on the
+    /// right, with the status bar and any message over the whole screen.
+    fn compose_page(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64) {
+        if self.toast.as_ref().is_some_and(|m| now >= m.1) {
+            self.toast = None;
+        }
+        if self.split_active() {
+            self.morph = None;
+            self.compose_sidebar(f, info, now);
+            let mut detail = self
+                .split
+                .as_mut()
+                .map(|sp| std::mem::replace(&mut sp.detail_canvas, Canvas::new(0, 0)))
+                .expect("split view active");
+            self.compose_detail(&mut detail, f, info, clock, now);
+            {
+                let sp = self.split.as_mut().expect("split view active");
+                sp.compose_split(out, &detail, self.corners, now);
+                sp.detail_canvas = detail;
+            }
+            let full_t = self.full_theme();
+            self.draw_back_cue(out, &full_t, now);
+            widgets::status_bar(out, &full_t, f, &self.bar(clock, info), full_t.pal.status, false);
+            if let Some((text, _)) = &self.toast {
+                widgets::toast(out, &full_t, f, text);
+            }
+            return;
+        }
+        if self.morph.is_some() {
+            let w = self.pane_w();
+            let opening = self.turn.as_ref().is_some_and(|t| !t.back);
+            self.render(f, info, if opening { 0 } else { w });
+            let screen = self.screen();
+            let caret_on = match self.frame.as_ref().is_some_and(|fr| fr.caret.is_some()) {
+                true => self.caret_up(screen, now),
+                false => {
+                    self.blink = None;
+                    self.caret_shown = false;
+                    false
+                }
+            };
+            if let Some(m) = &self.morph {
+                if !m.at(now).1 {
+                    return self.compose_morph(out, f, info, clock, now, caret_on);
+                }
+                self.morph = None;
+            }
+        }
+        self.compose_detail(out, f, info, clock, now);
+        let t = self.theme();
+        // The desktop's wallpaper is black whichever theme is on, so its bar
+        // takes the light ink; every other page's bar follows its own page.
+        let desk = self.screen() == Screen::Desktop;
+        let bar_ink = if desk {
+            pages::DESKTOP_STATUS
+        } else {
+            t.pal.status
+        };
+        widgets::status_bar(out, &t, f, &self.bar(clock, info), bar_ink, desk);
+        if let Some((text, _)) = &self.toast {
+            widgets::toast(out, &t, f, text);
+        }
+        self.compose_volume_panel(out, f);
+        self.draw_back_cue(out, &t, now);
+    }
+
+    /// Compose the page itself onto `out` (width `pane_w()`): its rows, the
+    /// row a finger holds, and the move it is making — sliding across, rising
+    /// from the foot, or growing out of a desktop icon.
+    fn compose_detail(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64) {
+        let w = self.pane_w();
         // A page opened is drawn from its left edge as it slides in.
         let opening = self.turn.as_ref().is_some_and(|t| !t.back);
-        self.render(f, info, if opening { 0 } else { self.w });
+        self.render(f, info, if opening { 0 } else { w });
         let screen = self.screen();
         let scroll = self.top().1;
         let offset = (scroll + self.overscroll(now)).round();
@@ -376,18 +443,15 @@ impl App {
                 false
             }
         };
-        if let Some(m) = &self.morph {
-            if !m.at(now).1 {
-                return self.compose_morph(out, f, info, clock, now, caret_on);
-            }
-            self.morph = None;
-        }
         let t = self.theme();
+        if self.frame.as_ref().is_some_and(|fr| fr.hero.is_some()) {
+            let look = t.hero.glow;
+            if self.glow.as_ref().is_none_or(|g| !std::ptr::eq(g.look(), look)) {
+                self.glow = Some(GlowClock::new(look, now));
+            }
+        }
         if let Some((which, track)) = self.knob.take() {
             self.paint_knob(&t, f, which, track);
-        }
-        if self.toast.as_ref().is_some_and(|m| now >= m.1) {
-            self.toast = None;
         }
         let title = self.frame.as_ref().expect("rendered above").title;
         let key = (title, self.state.dark);
@@ -424,9 +488,9 @@ impl App {
             // is drawn across whole, since it comes up rather than in.
             let wide = match (slide, &self.turn) {
                 (Motion::Move { at, .. }, Some(turn)) if !turn.back && self.row_press.is_none() => {
-                    (self.w - at.clamp(0, self.w as i32) as u32).max(self.cols + self.w / 4)
+                    (w - at.clamp(0, w as i32) as u32).max(self.cols + w / 4)
                 }
-                _ => self.w,
+                _ => w,
             };
             self.draw_cols(f, info, wide);
             self.draw_rows(f, info, offset, offset + self.h as f32);
@@ -436,11 +500,11 @@ impl App {
         // before then never waits for it.
         if let (Some(press), None) = (self.row_press.filter(|p| now >= p.rise), &self.row_art) {
             let page = &self.frame.as_ref().expect("rendered above").canvas;
-            let (x, y, w, h) = row_part(press.rect, page);
+            let (x, y, rw, rh) = row_part(press.rect, page);
             let pressed = t.pressed();
             let band = Band {
-                rows: (y, y + h),
-                cols: (x, x + w),
+                rows: (y, y + rh),
+                cols: (x, x + rw),
             };
             let cx = Ctx {
                 t: &pressed,
@@ -459,7 +523,7 @@ impl App {
                 (page.w, page.h),
                 "a page held down is laid out as it was"
             );
-            self.row_art = Some((page.crop(x, y, w, h), down.crop(x, y, w, h)));
+            self.row_art = Some((page.crop(x, y, rw, rh), down.crop(x, y, rw, rh)));
         }
         let view = View {
             scroll,
@@ -495,6 +559,7 @@ impl App {
             self.layer = None;
             return;
         }
+        let slide_corners = if self.split_active() { 0.0 } else { self.corners };
         match slide {
             Motion::Move { at, shift, dim } => {
                 // The page shown is drawn on its own canvas, once for as
@@ -507,14 +572,14 @@ impl App {
                 // A page opened shows nothing of itself until its edge comes
                 // in from the right, or its top from the foot of the screen:
                 // the page left alone shows.
-                let off = if rise { self.h as i32 } else { self.w as i32 };
+                let off = if rise { self.h as i32 } else { w as i32 };
                 if !back && at >= off {
                     let left = &self.turn.as_ref().expect("sliding").left;
                     if rise {
                         out.put(left, 0);
                         out.dim(dim);
                     } else {
-                        out.slide(left, left, at, shift, dim, self.corners);
+                        out.slide(left, left, at, shift, dim, slide_corners);
                     }
                 } else {
                     // The page shown is drawn once for the move and then
@@ -542,7 +607,7 @@ impl App {
                     if rise {
                         out.rise(front, behind, at, dim, self.corners);
                     } else {
-                        out.slide(front, behind, at, shift, dim, self.corners);
+                        out.slide(front, behind, at, shift, dim, slide_corners);
                     }
                     self.layer = Some((view, page, ladder));
                 }
@@ -596,20 +661,11 @@ impl App {
             }
         }
         self.shown = Some(view);
+    }
 
-        // The desktop's wallpaper is black whichever theme is on, so its bar
-        // takes the light ink; every other page's bar follows its own page.
-        let desk = self.screen() == Screen::Desktop;
-        let bar_ink = if desk {
-            pages::DESKTOP_STATUS
-        } else {
-            t.pal.status
-        };
-        widgets::status_bar(out, &t, f, &self.bar(clock, info), bar_ink, desk);
-        if let Some((text, _)) = &self.toast {
-            widgets::toast(out, &t, f, text);
-        }
-        self.compose_volume_panel(out, f);
+    /// Draw the active or receding edge-swipe back cue along the physical
+    /// left or right screen edge.
+    fn draw_back_cue(&self, out: &mut Canvas, t: &Theme, now: u64) {
         match self.drag {
             Drag::Edge {
                 start,
@@ -619,18 +675,11 @@ impl App {
                 cy,
             } => {
                 let travel = if from_left { x - start } else { start - x };
-                widgets::back_cue(
-                    out,
-                    &t,
-                    from_left,
-                    cy,
-                    widgets::back_cue_depth(&t, travel),
-                    armed,
-                );
+                widgets::back_cue(out, t, from_left, cy, widgets::back_cue_depth(t, travel), armed);
             }
             _ => {
                 if let Some((from_left, cy, s)) = self.cue {
-                    widgets::back_cue(out, &t, from_left, cy, s.at(now).0.max(0.0), false);
+                    widgets::back_cue(out, t, from_left, cy, s.at(now).0.max(0.0), false);
                 }
             }
         }
@@ -800,6 +849,7 @@ impl App {
     ) {
         let m = t.m;
         let screen = self.screen();
+        let rise = self.field_rise();
         let (scroll, offset, pressing) = (view.scroll, view.offset, view.pressing);
         // The light goes over its control, in the part of the screen the
         // control is drawn in, under whatever is laid over that part.
@@ -832,29 +882,15 @@ impl App {
             let glow = self.glow.as_ref().expect("the About page keeps its field");
             let fade = (1.0 - scroll / m.dp(ABOUT_FIELD_DP)).clamp(0.0, 1.0);
             let top = (widgets::bar_bottom(t) + m.dp(ABOUT_FIELD_DP)) / m.h as f32;
-            let field = glow::sample(
-                glow,
-                out.w as usize,
-                out.h as usize,
-                FIELD_CELL,
-                top,
-                t.pal.bg,
-                fade,
-            );
-            let dither = self
-                .dither
-                .get_or_insert_with(|| glow::Dither::new(out.w as usize, out.h as usize));
-            glow::paint(
-                out,
-                &field,
-                fade,
-                &glow::Layer {
-                    canvas: &frame.canvas,
-                    runs: &art.runs,
-                    offset: offset as isize,
-                },
-                dither,
-            );
+            let mut field = glow::sample(glow, out.w as usize, out.h as usize, FIELD_CELL, top, t.pal.bg, fade);
+            if rise > 0 {
+                field.rise(rise, t.pal.bg);
+            }
+            if self.dither.as_ref().is_none_or(|d| !d.matches(out.w as usize, out.h as usize, rise)) {
+                self.dither = Some(glow::Dither::rising(out.w as usize, out.h as usize, rise));
+            }
+            let dither = self.dither.as_mut().expect("dither initialized above");
+            glow::paint(out, &field, fade, &glow::Layer { canvas: &frame.canvas, runs: &art.runs, offset: offset as isize }, dither);
             press_row(out);
             let range = m.dp(ABOUT_LOGO_DP) - widgets::bar_bottom(t);
             let v = (scroll / range).clamp(0.0, 1.0);
@@ -1239,7 +1275,7 @@ impl App {
         // Where the page in front stands, in screen widths from the left
         // edge.
         let along = if back { 1.0 + x / 1000.0 } else { x / 1000.0 };
-        let w = self.w as f32;
+        let w = self.pane_w() as f32;
         Motion::Move {
             at: (along * w).round() as i32,
             shift: (BEHIND_SHIFT * w * (1.0 - along)).round() as i32,

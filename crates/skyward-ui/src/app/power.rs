@@ -258,6 +258,9 @@ impl App {
         // under the lock, and nothing of it is kept for when it lights.
         self.shade = None;
         self.banner = None;
+        if let Some(sp) = &mut self.split {
+            sp.stop_motion();
+        }
         self.end_turn();
     }
 
@@ -267,6 +270,7 @@ impl App {
             self.backdrop = Some(turn.left);
             self.dirty = true;
         }
+        self.end_split_transitions();
     }
 
     /// The power key and volume up went down together, or the power key was
