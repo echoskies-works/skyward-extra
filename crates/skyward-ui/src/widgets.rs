@@ -1578,6 +1578,10 @@ pub const SHEET_KEY_H: f32 = 53.0;
 /// The keys are oblongs with rounded corners, not pills: 138 px tall with a
 /// 39 px corner, as the stock sheet draws them.
 pub const SHEET_KEY_RADIUS: f32 = 15.0;
+/// How far a key keeps from the screen's sides: 78 px on a 1080-wide screen,
+/// which is the step the stock sheet's own keys take. It is not `margin` —
+/// that one is the card's, and a key stands further in than a card does.
+pub const SHEET_KEY_SIDE: f32 = 29.7;
 pub const SHEET_KEY_PAD: f32 = 25.0;
 pub const SHEET_KEY_BETWEEN: f32 = 12.5;
 
@@ -1611,21 +1615,21 @@ pub fn dock_bar(t: &Theme, f: &Fonts, bg: Rgba, labels: &[&str]) -> (Canvas, Vec
 pub fn sheet_keys(c: &mut Canvas, t: &Theme, f: &Fonts, cy: f32, labels: &[&str]) -> Vec<Rect> {
     let m = &t.m;
     let gap = m.dp(SHEET_KEY_BETWEEN);
+    let side = m.dp(SHEET_KEY_SIDE);
     let n = labels.len().max(1) as f32;
-    let w = (m.w as f32 - m.margin * 2.0 - gap * (n - 1.0)) / n;
+    let w = (m.w as f32 - side * 2.0 - gap * (n - 1.0)) / n;
     let h = m.dp(SHEET_KEY_H);
     let top = cy - h / 2.0;
-    // A sheet's key stands on the card, so it takes the ground the card
-    // is not: on a light page the key has no card under it, and the white
-    // a row would wear is what sets it off the page.
-    let fill = if t.dark { t.pal.track } else { t.pal.card };
+    // A key stands on the page in its own ground, which the page is not: a
+    // step darker than a light page, a step lighter than a black one.
+    let fill = t.pal.sheet_key;
     labels
         .iter()
         .enumerate()
         .map(|(k, label)| {
-            let x = m.margin + k as f32 * (w + gap);
+            let x = side + k as f32 * (w + gap);
             c.fill_round_rect(x, top, w, h, m.dp(SHEET_KEY_RADIUS), fill);
-            c.text_center(&f.label, label, x + w / 2.0, cy, m.row_title_px, t.pal.info);
+            c.text_center(&f.label, label, x + w / 2.0, cy, m.row_title_px, t.pal.sheet_ink);
             Rect::new(x, top, w, h)
         })
         .collect()

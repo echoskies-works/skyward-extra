@@ -12,6 +12,11 @@ pub struct Palette {
     pub chevron: Rgba,
     pub accent: Rgba,
     pub track: Rgba,
+    /// The ground of a key a page offers the way a sheet does — the way off
+    /// the Decrypt page, and trying again beside it — and the ink it is
+    /// written in.
+    pub sheet_key: Rgba,
+    pub sheet_ink: Rgba,
     pub switch_off: Rgba,
     pub search: Rgba,
     pub search_icon: Rgba,
@@ -283,6 +288,11 @@ const LIGHT: Palette = Palette {
     chevron: Rgba::rgb(178, 178, 178),
     accent: Rgba::rgb(74, 128, 247),
     track: Rgba::rgb(240, 240, 240),
+    // The Decrypt page's keys, and the word on them. The stock sheet draws
+    // them at 236 on a 247 page — a step of 11 — so the key here keeps that
+    // step from this page's own 243 rather than the number it lands on.
+    sheet_key: Rgba::rgb(232, 232, 232),
+    sheet_ink: Rgba::rgb(22, 22, 22),
     switch_off: Rgba::rgb(229, 229, 229),
     search: Rgba::rgb(229, 229, 229),
     search_icon: Rgba::rgb(161, 161, 161),
@@ -340,6 +350,10 @@ const DARK: Palette = Palette {
     chevron: Rgba::rgb(77, 77, 77),
     accent: Rgba::rgb(84, 136, 248),
     track: Rgba::rgb(46, 46, 46),
+    // No stock screen to sample on black: the key keeps the step the light
+    // theme's holds from its page.
+    sheet_key: Rgba::rgb(46, 46, 46),
+    sheet_ink: Rgba::rgb(237, 237, 237),
     switch_off: Rgba::rgb(58, 58, 58),
     search: Rgba::rgb(28, 28, 28),
     search_icon: Rgba::rgb(110, 110, 110),
