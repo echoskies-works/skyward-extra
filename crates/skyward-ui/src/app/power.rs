@@ -55,7 +55,7 @@ pub(super) fn black_level(ms: u64, span: u64) -> f32 {
 
 const POWER_CHOICES: [(PowerChoice, Text); 3] = [
     (PowerChoice::PowerOff, tri("关机", "關機", "Power off")),
-    (PowerChoice::Restart, tri("重新启动", "重新啟動", "Restart")),
+    (PowerChoice::Restart, tri("重启", "重啟", "Restart")),
     (PowerChoice::Suspend, tri("挂起", "掛起", "Suspend")),
 ];
 
@@ -460,7 +460,9 @@ impl App {
         let kept = 1.0 - (1.0 - GROUND_KEEP) * dialog::eased(now.saturating_sub(since), dialog::RISE_MS);
         out.dim(kept);
         // The keys and their words are white whatever the theme, for the same
-        // reason: a picture has no ink of its own for them to take.
+        // reason: a picture has no ink of its own for them to take. The word
+        // stands a step larger than a desk icon's — white on a photograph
+        // reads lighter than the desk's grey on a plain ground.
         let white = Rgba::rgb(255, 255, 255);
         let ink = |c: Rgba| c.with_alpha(alpha_of(along));
         let r = m.dp(DISC_R_DP);
@@ -472,7 +474,7 @@ impl App {
             let (art, ox, oy) = widgets::glass_at(&t, cx, cy, r);
             out.lay(&art, ox, oy, along);
             icons::glyph(out, POWER_GLYPHS[i], cx, cy, glyph_w, ink(white));
-            out.text_center(&f.label, lang.pick(*name), cx, cy + r + m.dp(12.5), m.dp(12.3), ink(white));
+            out.text_center(&f.label, lang.pick(*name), cx, cy + r + m.dp(13.5), m.dp(14.0), ink(white));
         }
         // The light the volume keys put on a key: the ring a sheet puts round
         // its own key — the same width, the same accent — drawn just outside
