@@ -63,11 +63,19 @@ const POWER_CHOICES: [(PowerChoice, Text); 3] = [
 /// back round to where it started, and a moon.
 const POWER_GLYPHS: [Icon; 3] = [Icon::Power, Icon::Replay, Icon::Moon];
 
-/// The radius of one round key, and how far apart their centres stand. A
-/// thumb's width across, as the player's play key is, because the keys are
-/// made of that key's material rather than of a list's rows.
-const DISC_R_DP: f32 = 32.0;
+/// The radius of one round key, and how far apart their centres stand.
+///
+/// The key is the desktop's tile across, half of `DESKTOP_TILE_DP`, so a key
+/// here and an icon on the desk are the same size; the word under it is the
+/// desk's word too. Three of them in a column are a menu read at a glance.
+const DISC_R_DP: f32 = crate::pages::DESKTOP_TILE_DP / 2.0;
 const DISC_STEP_DP: f32 = 124.0;
+
+/// How much of the ground's light the menu keeps once it is blurred. The keys
+/// and their words are white whatever the theme, because what stands behind
+/// them is the page's picture rather than the page: on a light page a softened
+/// ground alone is near white, and white words on it would be no words at all.
+const GROUND_KEEP: f32 = 0.42;
 
 /// Where the `index`-th key stands: a column down the middle of the screen,
 /// the middle key on the middle line.
@@ -444,14 +452,25 @@ impl App {
             // stretch its left upper quarter over the screen.
             out.lay(blur, 0, 0, along);
         }
+        // Kept at half its light on the way in, since the words over it are
+        // white on every page: the ground is a picture, and a picture is as
+        // likely pale as dark.
+        let kept = 1.0 - (1.0 - GROUND_KEEP) * dialog::eased(now.saturating_sub(since), dialog::RISE_MS);
+        out.dim(kept);
+        // The keys and their words are white whatever the theme, for the same
+        // reason: a picture has no ink of its own for them to take.
+        let white = Rgba::rgb(255, 255, 255);
         let ink = |c: Rgba| c.with_alpha(alpha_of(along));
         let r = m.dp(DISC_R_DP);
+        // The glyph stands on the tile the way an icon on the desk stands on
+        // its own: the same share of the same square.
+        let glyph_w = m.dp(crate::pages::DESKTOP_TILE_DP) * 0.64;
         for (i, (_, name)) in POWER_CHOICES.iter().enumerate() {
             let (cx, cy) = disc_at(m, i);
-            let (art, ox, oy) = widgets::chip_at(&t, cx, cy, r);
+            let (art, ox, oy) = widgets::glass_at(&t, cx, cy, r);
             out.lay(&art, ox, oy, along);
-            icons::glyph(out, POWER_GLYPHS[i], cx, cy, r * 0.82, ink(t.pal.chevron));
-            out.text_center(&f.label, lang.pick(*name), cx, cy + r + m.dp(22.0), m.dp(13.5), ink(t.pal.text));
+            icons::glyph(out, POWER_GLYPHS[i], cx, cy, glyph_w, ink(white));
+            out.text_center(&f.label, lang.pick(*name), cx, cy + r + m.dp(12.5), m.dp(12.3), ink(white));
         }
         // The light the volume keys put on a key: the ring a sheet puts round
         // its own key — the same width, the same accent — drawn just outside

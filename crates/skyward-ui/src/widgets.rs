@@ -987,6 +987,61 @@ pub fn chip_at(t: &Theme, cx: f32, cy: f32, r: f32) -> (Canvas, i32, i32) {
     chip(t, (cx, cy, r))
 }
 
+/// How much of the picture behind a key of the power menu is let through: the
+/// fill is white at this alpha, so what the eye reads as the key's colour is
+/// mostly the blur it stands on. A solid disc — `disc_fill`'s 248 or 38 —
+/// would be a sticker on a photograph, which is why this menu, the one place
+/// a round control stands over a picture rather than over a page, does not
+/// use it.
+const GLASS_FILL: u8 = 56;
+
+/// The hairline round a pane of glass: brighter than the fill, and still
+/// something to see the picture through.
+const GLASS_RIM: u8 = 132;
+
+/// How hard the fade of shadow under one presses: heavier than [`disc`]'s
+/// even 0.04, because a picture behind a key is busier than a page and the
+/// key needs the weight to sit on top of it.
+const GLASS_SHADE: f32 = 0.10;
+
+/// A round key made of glass, about (`cx`, `cy`) of radius `r`, with its fade
+/// of shadow reaching `spread` beyond the edge — [`disc`]'s shape, rim and
+/// shadow in every measure, and a fill the page behind can be seen through.
+///
+/// This is the clock's key and the player's play key, put where there is a
+/// picture under it: the power menu's three keys stand on the page blurred
+/// and kept at half its light, and they are meant to look like something laid
+/// on that rather than painted over it.
+pub fn glass_at(t: &Theme, cx: f32, cy: f32, r: f32) -> (Canvas, i32, i32) {
+    let spread = t.m.dp(7.0);
+    let reach = r + spread;
+    let (x0, y0) = ((cx - reach).floor() as i32 - 1, (cy - reach).floor() as i32 - 1);
+    let size = (reach * 2.0).ceil() as u32 + 3;
+    let mut c = Canvas::new(size, size);
+    glass(&mut c, t, cx - x0 as f32, cy - y0 as f32, r, spread);
+    (c, x0, y0)
+}
+
+/// The pane itself, laid on `c` about a centre and radius.
+pub fn glass(c: &mut Canvas, t: &Theme, cx: f32, cy: f32, r: f32, spread: f32) {
+    let reach = r + spread;
+    let (lo_x, lo_y) = ((cx - reach).floor() as i32, (cy - reach).floor() as i32);
+    let (hi_x, hi_y) = ((cx + reach).ceil() as i32, (cy + reach).ceil() as i32);
+    for py in lo_y.max(0)..hi_y.min(c.h as i32) {
+        for px in lo_x.max(0)..hi_x.min(c.w as i32) {
+            let d = (px as f32 + 0.5 - cx).hypot(py as f32 + 0.5 - cy) - r;
+            if d > 0.0 && d < spread {
+                let k = 1.0 - d / spread;
+                c.blend(px, py, Rgba::rgb(0, 0, 0), GLASS_SHADE * k * k);
+            }
+        }
+    }
+    let white = Rgba::rgb(255, 255, 255);
+    c.fill_circle(cx, cy, r, white.with_alpha(GLASS_FILL));
+    let rim_w = t.m.dp(0.8);
+    c.stroke_circle(cx, cy, r - rim_w / 2.0, rim_w, white.with_alpha(GLASS_RIM));
+}
+
 /// Such a chip about the disc centred at (`cx`, `cy`) of radius `r`.
 fn chip(t: &Theme, (cx, cy, r): (f32, f32, f32)) -> (Canvas, i32, i32) {
     let spread = t.m.dp(7.0);
