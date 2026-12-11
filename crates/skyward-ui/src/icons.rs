@@ -109,6 +109,15 @@ pub enum Icon {
     Sun,
     /// A crescent: the control centre's light and dark theme.
     Moon,
+    /// The power menu's power off: a ring open at the top with a bar through
+    /// the opening, from the user's `power.svg`.
+    PowerKey,
+    /// The power menu's restart: the same ring turned back on itself, from
+    /// the user's `reboot.svg`.
+    RebootKey,
+    /// The power menu's suspend: a ring with two bars in it, from the user's
+    /// `suspend.svg`.
+    SuspendKey,
     /// A bell: the control centre's silence.
     Bell,
     /// A frame's four corners round a square: the control centre's
@@ -744,6 +753,42 @@ const MOON: &[Part] = &[add(Shape::Fill(
     "M19.4,17.8A8.4,8.4 0 1 1 11.6,5.4A6.6,6.6 0 0 0 19.4,17.8Z",
 ))];
 
+/// The power menu's three keys, from the user's own `power.svg`,
+/// `reboot.svg` and `suspend.svg` — the pictures drawn at 200 px for a
+/// menu and handed over whole, so each is in its own 1024-unit box rather
+/// than this file's 28 and [`laid_in`] keeps it to that.
+///
+/// All three fill by the even-odd rule for one reason: each is a band, not
+/// a shape — a ring, or a ring with a bar through its opening — and what
+/// lies inside the band twice is what a hole is. `power.svg`'s bar is a
+/// second outline inside the ring's own opening, so it fills once and
+/// stands.
+///
+/// Their scale is what keeps them off the tile's edge: the drawings leave
+/// air round themselves, and 1024 units of box with 853 of ring in it,
+/// lifted to the whole box, would run past the middle twenty-three units
+/// every stock glyph keeps to. The shares below are the largest that stay
+/// inside.
+const POWER_KEY: &[Part] = &[add(Shape::EvenOdd(
+    "M316.309333 175.424a42.666667 42.666667 0 1 1 39.189334 75.818667A341.248 341.248 0 0 0 170.666667 554.666667c0 188.522667 152.810667 341.333333 341.333333 341.333333s341.333333-152.810667 341.333333-341.333333a341.248 341.248 0 0 0-184.832-303.424 42.666667 42.666667 0 1 1 39.189334-75.818667A426.581333 426.581333 0 0 1 938.666667 554.666667c0 235.648-191.018667 426.666667-426.666667 426.666666S85.333333 790.314667 85.333333 554.666667c0-161.28 90.282667-306.496 230.976-379.242667zM469.333333 85.333333a42.666667 42.666667 0 1 1 85.333334 0v426.666667a42.666667 42.666667 0 1 1-85.333334 0V85.333333z",
+))];
+
+/// The same ring, turned back on itself with an arrow at its head.
+const REBOOT_KEY: &[Part] = &[add(Shape::EvenOdd(
+    "M853.333333 189.824A468.437333 468.437333 0 0 0 512 42.666667C252.8 42.666667 42.666667 252.8 42.666667 512s210.133333 469.333333 469.333333 469.333333 469.333333-210.133333 469.333333-469.333333a42.666667 42.666667 0 1 0-85.333333 0c0 212.074667-171.925333 384-384 384S128 724.074667 128 512 299.925333 128 512 128a383.189333 383.189333 0 0 1 286.250667 128H682.666667a42.666667 42.666667 0 1 0 0 85.333333h213.333333a42.666667 42.666667 0 0 0 42.666667-42.666666V85.333333a42.666667 42.666667 0 1 0-85.333334 0v104.490667z",
+))];
+
+/// A ring with two bars stood in it: the sign a phone calls suspending.
+const SUSPEND_KEY: &[Part] = &[add(Shape::EvenOdd(
+    "M553.984 681.984l0-340.010667 86.016 0 0 340.010667-86.016 0zM512 854.016q139.989333 0 240.981333-100.992t100.992-240.981333-100.992-240.981333-240.981333-100.992-240.981333 100.992-100.992 240.981333 100.992 240.981333 240.981333 100.992zM512 86.016q176 0 301.013333 125.013333t125.013333 301.013333-125.013333 301.013333-301.013333 125.013333-301.013333-125.013333-125.013333-301.013333 125.013333-301.013333 301.013333-125.013333zM384 681.984l0-340.010667 86.016 0 0 340.010667-86.016 0z",
+))];
+
+/// How much of its box each of the three is lifted to: the most that keeps
+/// the picture inside the tile's middle twenty-three units.
+const POWER_KEY_SCALE: f32 = 0.89;
+const REBOOT_KEY_SCALE: f32 = 0.87;
+const SUSPEND_KEY_SCALE: f32 = 0.95;
+
 /// A bell on its crown, its mouth a line across the bottom: silence.
 const BELL: &[Part] = &[
     add(Shape::Fill(
@@ -810,6 +855,9 @@ fn outline(icon: Icon) -> (&'static [Part], f32) {
         Icon::Settings => (SETTINGS, 1.0),
         Icon::Sun => (SUN, 1.0),
         Icon::Moon => (MOON, 1.0),
+        Icon::PowerKey => (POWER_KEY, POWER_KEY_SCALE),
+        Icon::RebootKey => (REBOOT_KEY, REBOOT_KEY_SCALE),
+        Icon::SuspendKey => (SUSPEND_KEY, SUSPEND_KEY_SCALE),
         Icon::Bell => (BELL, 1.0),
         Icon::Screenshot => (SCREENSHOT, 1.0),
         Icon::Close => (CLOSE, 1.0),
@@ -823,7 +871,7 @@ fn outline(icon: Icon) -> (&'static [Part], f32) {
 /// rather than being stretched to the tile.
 fn laid_in(icon: Icon) -> (f32, f32) {
     match icon {
-        Icon::Tasks | Icon::Weather => (1024.0, 1024.0),
+        Icon::Tasks | Icon::Weather | Icon::PowerKey | Icon::RebootKey | Icon::SuspendKey => (1024.0, 1024.0),
         Icon::Snare => (1055.0, 1024.0),
         _ => (BOX, BOX),
     }
@@ -1012,7 +1060,7 @@ fn path(d: &str) -> tiny_skia::Path {
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 33] = [
+    const ALL: [Icon; 36] = [
         Icon::Install,
         Icon::Backup,
         Icon::Restore,
@@ -1045,6 +1093,9 @@ mod tests {
         Icon::Dot,
         Icon::Square,
         Icon::Ring,
+        Icon::PowerKey,
+        Icon::RebootKey,
+        Icon::SuspendKey,
         Icon::Settings,
     ];
 

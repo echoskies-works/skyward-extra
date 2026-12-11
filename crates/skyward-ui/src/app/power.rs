@@ -60,8 +60,10 @@ const POWER_CHOICES: [(PowerChoice, Text); 3] = [
 ];
 
 /// The glyph on each key, in the order above: the power sign, a ring running
-/// back round to where it started, and a moon.
-const POWER_GLYPHS: [Icon; 3] = [Icon::Power, Icon::Replay, Icon::Moon];
+/// back round to where it started, and two bars in a ring. All three are the
+/// user's own drawings, rather than the card's power sign, reset arrow and
+/// crescent: a menu of three keys wants three signs drawn as one set.
+const POWER_GLYPHS: [Icon; 3] = [Icon::PowerKey, Icon::RebootKey, Icon::SuspendKey];
 
 /// The radius of one round key, and how far apart their centres stand.
 ///
