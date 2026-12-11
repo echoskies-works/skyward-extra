@@ -124,7 +124,7 @@ pub(super) fn power_confirm(
             vec![vec![(ok, Action::PowerExit(Target::PowerOff)), (cancel, Action::SheetCancel)]],
         ),
         PowerChoice::Restart => (
-            tri("重新启动", "重新啟動", "Restart"),
+            tri("重启", "重啟", "Restart"),
             lang.among("您的手机将会重新启动。", "您的手機將會重新啟動。", "Your phone will restart.").to_string(),
             vec![
                 vec![(ok, Action::PowerExit(Target::System)), (cancel, Action::SheetCancel)],
@@ -133,7 +133,7 @@ pub(super) fn power_confirm(
             ],
         ),
         PowerChoice::Suspend => (
-            tri("确定要挂起吗？", "確定要掛起嗎？", "Suspend?"),
+            tri("挂起", "掛起", "Suspend"),
             lang.among("挂起后，Skyward-Extra当前状态将保留，随后您可以启动至其他操作系统，只要不关机再启动回Skyward-Extra，就会恢复挂起之前的状态。", "掛起後，Skyward-Extra當前狀態將保留，隨後您可以啟動至其他操作系統，只要不關機再啟動回Skyward-Extra，就會恢復掛起之前的狀態。", "Once suspended, Skyward-Extra keeps its current state. Start another system, then return to Skyward-Extra without powering off and the state before suspending is restored.").to_string(),
             vec![vec![(ok, Action::SheetCancel), (cancel, Action::SheetCancel)]],
         ),
@@ -689,7 +689,7 @@ mod tests {
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.act(Action::PowerMenuChoice(PowerChoice::Restart), 0);
         let sheet = app.sheet.as_ref().unwrap();
-        assert_eq!(sheet.title, tri("重新启动", "重新啟動", "Restart"));
+        assert_eq!(sheet.title, tri("重启", "重啟", "Restart"));
         assert_eq!(sheet.body, "您的手机将会重新启动。");
         let rows = sheet.rows.clone();
         assert_eq!(rows.len(), 3, "确定/取消, then two whole rows");
@@ -779,7 +779,7 @@ mod tests {
         let sheet = app.sheet.as_ref().unwrap();
         assert_eq!(
             sheet.title,
-            tri("确定要挂起吗？", "確定要掛起嗎？", "Suspend?")
+            tri("挂起", "掛起", "Suspend")
         );
         assert!(
             sheet.rows[0].iter().all(|(_, a)| *a == Action::SheetCancel),
