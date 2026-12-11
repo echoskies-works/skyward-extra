@@ -550,11 +550,28 @@ fn face_tabs<T: Copy + PartialEq>(
     action: fn(T) -> Action,
 ) -> Vec<Hit> {
     let m = &t.m;
-    let px = m.dp(TAB_PX);
-    let gap = m.dp(TAB_GAP);
-    let words: Vec<f32> = faces.iter().map(|(_, name)| c.text_width(&f.heading, l.pick(*name), px)).collect();
-    let strip = words.iter().sum::<f32>() + gap * (words.len() - 1) as f32;
+    let mut px = m.dp(TAB_PX);
+    let mut gap = m.dp(TAB_GAP);
+    let mut words: Vec<f32> = faces.iter().map(|(_, name)| c.text_width(&f.heading, l.pick(*name), px)).collect();
+    let mut strip = words.iter().sum::<f32>() + gap * (words.len() - 1) as f32;
+    // Room for the words, and not a hair more than the gear leaves them: a
+    // language that names the faces in longer words gets a smaller setting
+    // rather than a word under the gear. Japanese does. The room runs from
+    // the page's margin to the gear's left edge, and the words centre in it
+    // rather than on the page, so that shrinking them never pushes the last
+    // one back under the gear.
+    let (bx, _, r) = widgets::button_disc(t);
+    let left = m.margin;
+    let avail = (bx - r - m.dp(8.0)) - left;
     let mut x = (m.w as f32 - strip) / 2.0;
+    if strip > avail {
+        let k = avail / strip;
+        px *= k;
+        gap *= k;
+        words = faces.iter().map(|(_, name)| c.text_width(&f.heading, l.pick(*name), px)).collect();
+        strip = words.iter().sum::<f32>() + gap * (words.len() - 1) as f32;
+        x = left + (avail - strip).max(0.0) / 2.0;
+    }
     // The words are set by the middle of their ink, on the middle of the
     // button's disc: a word set by its baseline instead would stand a
     // typeface's own height above that line, which is what made the words
