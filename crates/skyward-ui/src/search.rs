@@ -1,5 +1,5 @@
 use crate::app::Screen;
-use crate::lang::{same, tri, Lang, Text};
+use crate::lang::{same, Lang, Text};
 use crate::texts::{self, page, search::keys};
 use unicode_script::{Script, UnicodeScript};
 
@@ -73,10 +73,10 @@ pub const ENTRIES: &[Entry] = &[
     entry(page::LANGUAGE, SETTINGS, Screen::Language, keys::LANGUAGE),
     entry(page::TIME_ZONE, SETTINGS, Screen::TimeZone, keys::TIME_ZONE),
     entry(
-        tri("个性化选项", "個人化選項", "Personalization"),
+        texts::personalization::TITLE,
         SETTINGS,
         Screen::Personalization,
-        tri("gexinghua gxh bizhi lingsheng yinxiao", "gexinghua gxh bizhi lingsheng yinxiao", "wallpaper ringtone sound"),
+        texts::search::keys::PERSONALIZATION,
     ),
     entry(page::REBOOT, HOME, Screen::Reboot, keys::REBOOT),
     entry(texts::slot::BOOT_SLOT, page::REBOOT, Screen::Slot, keys::SLOT),

@@ -4,8 +4,9 @@
 //! but the shape it takes and the words it uses are settled, and a real list
 //! will fill the same card.
 
+use crate::texts;
 use crate::color::Rgba;
-use crate::lang::{tri, Lang, Text};
+use crate::lang::{Lang, Text};
 use crate::theme::Palette;
 
 /// The three faces of the tasks page: the processes the machine is running,
@@ -44,9 +45,9 @@ impl TaskState {
     /// What a row says for this state.
     pub fn words(self, l: Lang) -> &'static str {
         l.pick(match self {
-            TaskState::Running => tri("运行中", "執行中", "Running"),
-            TaskState::Eco => tri("运行中（节能）", "執行中（節能）", "Running (Eco)"),
-            TaskState::Suspended => tri("已挂起", "已暫停", "Suspended"),
+            TaskState::Running => texts::tasks::RUNNING,
+            TaskState::Eco => texts::tasks::RUNNING_ECO,
+            TaskState::Suspended => texts::tasks::SUSPENDED,
         })
     }
 
@@ -92,9 +93,9 @@ impl Task {
 /// app in each of the three states so the words for them stand side by side.
 /// A real list replaces these whole.
 pub const DEMO: [Task; 3] = [
-    Task { name: tri("计算器", "計算機", "Calculator"), state: TaskState::Running, memory: Some(4) },
-    Task { name: tri("音乐", "音樂", "Music"), state: TaskState::Eco, memory: Some(2) },
-    Task { name: tri("文件管理", "檔案管理", "Files"), state: TaskState::Suspended, memory: Some(1) },
+    Task { name: texts::desk::CALCULATOR, state: TaskState::Running, memory: Some(4) },
+    Task { name: texts::desk::MUSIC, state: TaskState::Eco, memory: Some(2) },
+    Task { name: texts::desk::FILES, state: TaskState::Suspended, memory: Some(1) },
 ];
 
 #[cfg(test)]
@@ -184,7 +185,7 @@ mod tests {
     /// three states were given.
     #[test]
     fn a_row_says_how_the_app_stands_and_what_it_holds() {
-        let task = |state, memory| Task { name: tri("计算器", "計算機", "Calculator"), state, memory };
+        let task = |state, memory| Task { name: texts::desk::CALCULATOR, state, memory };
         assert_eq!(task(TaskState::Running, Some(4)).line(Lang::Hans), "运行中 - 已用 4% 内存");
         assert_eq!(task(TaskState::Eco, Some(2)).line(Lang::Hans), "运行中（节能） - 已用 2% 内存");
         assert_eq!(task(TaskState::Suspended, Some(1)).line(Lang::Hant), "已暫停 - 已用 1% 記憶體");

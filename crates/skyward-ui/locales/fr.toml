@@ -9,6 +9,7 @@ lowercase_after_first = true
 [date]
 day = "{d} {month} {year}"
 at = "{date} à {clock}"
+lock = "{month} {d}, {weekday}"  # swex
 
 [date.month]
 january = "janvier"
@@ -43,6 +44,7 @@ share_done = "{p}\u00A0% effectués"
 actions = "Actions"
 notes = "Remarques"
 with_reason = "{what}\u00A0: {why}"
+ok = "OK"  # swex
 
 [specs.cpu]
 cores_1 = "Monocœur"
@@ -52,6 +54,7 @@ cores_6 = "Hexacœur"
 cores_8 = "Octocœur"
 cores = "{n} cœurs"
 up_to = "{cores}, jusqu’à {ghz}\u00A0GHz"
+core = "Core {n}"  # swex
 
 [battery]
 charging = "En charge"
@@ -62,11 +65,13 @@ unknown = "Inconnu"
 capacity_left = "Capacité maximale {share}\u00A0%"
 low = "Batterie à {level}\u00A0%"
 charge_to_install = "Chargez à plus de {least}\u00A0% pour installer"
+low_alert = "Battery low"  # swex
+low_alert_says = "Only {level}% is left. Charge it soon."  # swex
 
 [lock]
-swipe = "Glissez vers le haut pour ouvrir"
-charging = "En charge : {level} %"
-battery_low = "Batterie faible"
+swipe = "Glissez vers le haut pour ouvrir"  # swex
+charging = "En charge : {level} %"  # swex
+battery_low = "Batterie faible"  # swex
 
 [battery.health]
 good = "Bon"
@@ -633,6 +638,7 @@ file_transfer = "Transfert de fichiers"
 file_transfer_note = "Si cette option est activée, un ordinateur peut gérer les fichiers du stockage interne, une fois celui-ci déchiffré."
 debugging = "Débogage"
 about = "À propos"
+volume_keys = "Volume keys move the light"  # swex
 
 [reboot]
 to = "Redémarrer vers"
@@ -915,6 +921,7 @@ skyward_update = "maj mise jour nouveaute"
 specs = "specifications caracteristiques materiel"
 license = "licence libre"
 fonts = "police polices typographie"
+personalization = "wallpaper ringtone sound"  # swex
 
 [backup]
 contents = "Contenu"
@@ -1299,7 +1306,7 @@ enter_network_name = "Saisissez le nom du réseau"
 network_name_long = "Nom de réseau limité à {max} caractères"
 enter_password = "Saisissez un mot de passe"
 password_length = "Saisissez un mot de passe de 8 à 63 caractères"
-desk_behind = "Le système d'arrière-plan n'est pas encore prêt. Gérez les processus dans le gestionnaire de tâches."
+desk_behind = "Le système d'arrière-plan n'est pas encore prêt. Gérez les processus dans le gestionnaire de tâches."  # swex
 
 [toast.back]
 wait_or_stop = "Attendez la fin ou arrêtez avant de revenir en arrière"
@@ -1392,6 +1399,10 @@ no_usb_drive = "Aucune clé USB"
 connect_usb_drive = "Connectez une clé USB via OTG pour voir ses fichiers ici."
 usb_drive_format = "Utilisez une clé USB formatée en FAT32 ou exFAT. {why}"
 
+# ─────────────────────────────────────────────
+# Below is Skyward-Extra's own. Upstream writes none of it.
+# ─────────────────────────────────────────────
+
 [arrange]
 title = "Titre"
 title_on_desktop = "Utiliser aussi le titre sur le bureau"
@@ -1407,3 +1418,141 @@ reset = "Réinitialiser la disposition"
 entry = "Personnaliser la page de récupération"
 nothing_hidden = "Rien n'est masqué"
 reset_ask = "Les groupes, leur ordre et ce qui s'affiche reviennent à l'état d'origine."
+
+[desk]
+# The desk's icons and the names of the pages they open. These move into
+# the app packages once apps are packages; see I18N-PLAN.md.
+recovery = "Recovery"
+desktop = "Desktop"
+files = "Files"
+clock = "Clock"
+calculator = "Calculator"
+music = "Music"
+browser = "Browser"
+tasks = "Tasks"
+weather = "Weather"
+store = "Aether Store"
+apps = "Apps"
+plugins = "Plugins"
+coming_soon = "Coming soon"
+apps_not_ready = "Apps aren't ready yet"
+
+[personalization]
+# The personalization page and the two pickers under it.
+title = "Personalization"
+ringtone = "Ringtone"
+sound_effects = "Notification sounds"
+wallpaper = "Wallpaper"
+desk_wallpaper = "Desktop wallpaper"
+lock_wallpaper = "Lock screen wallpaper"
+sound = "Sound"
+sound_pick_note = "Sound cannot play yet; this only lists the names there are, the one in use ticked."
+wallpaper_pick_note = "Tap one to change it; the one in use is ticked."
+sound_note = "Sound cannot play yet — opening a row only shows what there is to choose from; a wallpaper changes with one tap."
+
+[power]
+# The power menu's three keys and the card each one opens.
+off = "Power off"
+restart = "Restart"
+suspend = "Suspend"
+off_says = "Your phone will power off."
+restart_says = "Your phone will restart."
+to_recovery = "Restart to recovery"
+to_bootloader = "Restart to bootloader"
+suspend_says = "Once suspended, Skyward-Extra keeps its current state. Start another system, then return to Skyward-Extra without powering off and the state before suspending is restored."
+
+[shade]
+# The shade's keys and what it says when it has nothing to show.
+wifi = "Wi-Fi"
+silence = "Silence"
+vibrate = "Vibrate"
+screenshot = "Screenshot"
+screen_off = "Screen off"
+nothing = "No notifications"
+clear_all = "Clear all"
+
+[volume]
+# The volume card's two streams and its mute key.
+system = "System (ringtone and sounds)"
+media = "Media (apps and music)"
+mute = "Mute"
+
+[notify]
+# What a banner over the clock says.
+stopwatch_running = "Stopwatch still running"
+timer_running = "Timer still running"
+back_to_clock = "Tap to go back to the clock"
+
+[tasks]
+# The task manager's three faces and the readings on them.
+processes = "Processes"
+services = "Services"
+performance = "Performance"
+services_not_read = "Services are not read yet"
+running = "Running"
+running_eco = "Running (Eco)"
+suspended = "Suspended"
+in_use = "In use"
+clock = "Clock"
+warmth = "Warmth"
+warmth_unit = "°C"
+end = "End"
+cannot_end = "Apps cannot be ended yet"
+
+[music]
+# The player's two faces, its four filters and what an empty one says.
+songs = "Songs"
+playing = "Playing"
+filter_all = "All"
+filter_all_empty = "No songs yet"
+filter_album = "Albums"
+filter_album_empty = "No albums yet"
+filter_artist = "Artists"
+filter_artist_empty = "No artists yet"
+filter_folder = "Folders"
+filter_folder_empty = "No folders yet"
+nothing_playing = "Nothing playing"
+pick_one = "Pick one from the list"
+
+[store]
+# Aether Store's foot, its search field and what an empty shelf says.
+home = "Home"
+all = "All"
+mine = "Mine"
+search_hint = "Search apps, plugins or flashable zips"
+nothing_recommended = "Nothing is recommended yet"
+nothing_listed = "No apps are listed yet"
+nothing_installed = "Nothing is installed yet"
+
+[calculator]
+# The calculator's two faces.
+calculate = "Calculate"
+convert = "Convert"
+not_built = "Conversion is not built yet"
+
+[clock]
+# The clock's two faces, its two hints, and the timer's end.
+stopwatch = "Stopwatch"
+timer = "Timer"
+start_stopwatch = "Tap to start the stopwatch"
+set_timer = "Slide the ruler to set a time"
+timer_done = "Timer done"
+timer_done_says = "The {minutes}-minute timer has ended"
+sound_row = "Timer end sound"
+ticking_row = "Clock ticking"
+background_row = "Keep the ticking in the background"
+timer_sound_default = "Love Trial"
+
+[font_license]
+# The About page's wordmark, and the license it comes under.
+brand = "Brand wordmark"
+note = "The About page's wordmark is set in Lexend Deca, used free of charge under the SIL Open Font License, version 1.1. The font file is unchanged, and comes with this image alone, never on its own.\n\nThe license in full is at /skyward/LexendDeca-OFL.txt, and on openfontlicense.org."
+
+[date.weekday]
+mon = "Monday"
+tue = "Tuesday"
+wed = "Wednesday"
+thu = "Thursday"
+fri = "Friday"
+sat = "Saturday"
+sun = "Sunday"

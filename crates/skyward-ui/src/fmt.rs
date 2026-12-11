@@ -4,7 +4,7 @@ use crate::app::{
 };
 use crate::lang::{Lang, Text};
 use crate::texts;
-use jiff::civil::{DateTime, Weekday};
+use jiff::civil::DateTime;
 pub use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use skyward_info::{Battery, Charge, Cpu, PatchLevel, Storage};
@@ -585,6 +585,17 @@ pub fn bytes(n: u64) -> String {
     }
 }
 
+/// The days of the week, in the order [`Weekday`] counts them from Monday.
+const WEEKDAYS: [Text; 7] = [
+    texts::date::weekday::MON,
+    texts::date::weekday::TUE,
+    texts::date::weekday::WED,
+    texts::date::weekday::THU,
+    texts::date::weekday::FRI,
+    texts::date::weekday::SAT,
+    texts::date::weekday::SUN,
+];
+
 /// The months, as each language names them in a date.
 const MONTHS: [Text; 12] = [
     texts::date::month::JANUARY,
@@ -694,21 +705,8 @@ pub fn file_size(bytes: u64) -> String {
 /// weekday, which is what that line is read for.
 pub fn lock_date(l: Lang, unix: i64, zone: &TimeZone) -> String {
     let d = local(unix, zone);
-    let (month, day) = (d.month(), d.day());
-    let (hans, hant, en) = match d.weekday() {
-        Weekday::Monday => ("周一", "週一", "Monday"),
-        Weekday::Tuesday => ("周二", "週二", "Tuesday"),
-        Weekday::Wednesday => ("周三", "週三", "Wednesday"),
-        Weekday::Thursday => ("周四", "週四", "Thursday"),
-        Weekday::Friday => ("周五", "週五", "Friday"),
-        Weekday::Saturday => ("周六", "週六", "Saturday"),
-        Weekday::Sunday => ("周日", "週日", "Sunday"),
-    };
-    match l {
-        Lang::Hans => format!("{month}月{day}日 {hans}"),
-        Lang::Hant => format!("{month}月{day}日 {hant}"),
-        _ => format!("{} {day}, {en}", l.pick(MONTHS[(month - 1) as usize])),
-    }
+    let weekday = l.pick(WEEKDAYS[d.weekday() as usize]);
+    texts::date::lock(l, l.pick(MONTHS[(d.month() - 1) as usize]), d.day(), weekday)
 }
 
 /// A Unix time in `zone`, to the minute: `2026年10月19日 02:31`,

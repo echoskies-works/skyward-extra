@@ -15,19 +15,6 @@ pub const fn same(name: &'static str) -> Text {
     [name; Lang::COUNT]
 }
 
-/// A text written in the two kinds of Chinese characters and in English,
-/// every other language reading the English until it has been translated.
-///
-/// A stop on the way to a language's own file in `locales`: the words the
-/// pages had before there were fifteen languages, held where the code
-/// still writes them.
-pub const fn tri(hans: &'static str, hant: &'static str, en: &'static str) -> Text {
-    let mut text = same(en);
-    text[Lang::Hans as usize] = hans;
-    text[Lang::Hant as usize] = hant;
-    text
-}
-
 thread_local! {
     /// How each language's numbers choose among the forms a text takes.
     static PLURALS: Vec<PluralRules> = Lang::ALL
@@ -102,23 +89,6 @@ impl Lang {
     }
 }
 
-/// A text written in the two kinds of Chinese characters and in English,
-/// made as [`format!`] makes it of the values it names:
-/// `tr!(l, "挂载 {base} 失败", "掛載 {base} 失敗", "Couldn't mount {base}")`.
-///
-/// A stop on the way to a language's own file in `locales`, like [`tri`]:
-/// every language but the two kinds of Chinese reads the English.
-#[macro_export]
-macro_rules! tr {
-    ($l:expr, $hans:literal, $hant:literal, $en:literal $(,)?) => {
-        match $l {
-            $crate::lang::Lang::Hans => format!($hans),
-            $crate::lang::Lang::Hant => format!($hant),
-            _ => format!($en),
-        }
-    };
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +152,54 @@ mod tests {
                 toml::Value::Table(inner) => written(inner, texts),
                 _ => {}
             }
+        }
+    }
+
+    /// Every language says every thing the reference says. The build lets a
+    /// language be short — what it has not written reads English — so that a
+    /// page can be written before it is translated. What it does not let is
+    /// the files going out that way: the stock Skyward's own build script
+    /// holds each language to the reference with no such allowance, and these
+    /// files are meant to be ones it can read.
+    #[test]
+    fn every_language_writes_every_text() {
+        fn is_plural(table: &toml::Table) -> bool {
+            !table.is_empty() && table.keys().all(|k| matches!(k.as_str(), "zero" | "one" | "two" | "few" | "many" | "other"))
+        }
+        fn keys(table: &toml::Table, pre: &str, out: &mut BTreeSet<String>) {
+            for (name, value) in table {
+                let key = if pre.is_empty() { name.clone() } else { format!("{pre}.{name}") };
+                match value {
+                    // A text that differs by number is one text: each
+                    // language writes the forms its numbers take, and they
+                    // are not the same set from one language to the next.
+                    toml::Value::Table(inner) if is_plural(inner) => {
+                        out.insert(key);
+                    }
+                    toml::Value::Table(inner) => keys(inner, &key, out),
+                    _ => {
+                        out.insert(key);
+                    }
+                }
+            }
+        }
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let read = |lang: Lang| {
+            let file = manifest.join("locales").join(format!("{}.toml", lang.tag()));
+            let table: toml::Table = fs::read_to_string(&file).unwrap().parse().unwrap();
+            let mut out = BTreeSet::new();
+            keys(&table, "", &mut out);
+            // A language's name for itself is its own, not a text the pages say.
+            out.remove("name");
+            out
+        };
+        let reference = read(Lang::En);
+        for lang in Lang::ALL {
+            let written = read(lang);
+            let short: Vec<&String> = reference.difference(&written).collect();
+            let extra: Vec<&String> = written.difference(&reference).collect();
+            assert!(short.is_empty(), "{lang:?} writes {of}, and not {short:?}", of = reference.len());
+            assert!(extra.is_empty(), "{lang:?} writes what English does not: {extra:?}");
         }
     }
 

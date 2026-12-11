@@ -9,6 +9,7 @@ lowercase_after_first = false
 [date]
 day = "{year}年{month}{d}日"
 at = "{date} {clock}"
+lock = "{month}{d}日({weekday})"  # swex
 
 [date.month]
 january = "1月"
@@ -43,6 +44,7 @@ share_done = "{p}% 完了"
 actions = "操作"
 notes = "注意事項"
 with_reason = "{what}：{why}"
+ok = "OK"  # swex
 
 [specs.cpu]
 cores_1 = "シングルコア"
@@ -52,6 +54,7 @@ cores_6 = "ヘキサコア"
 cores_8 = "オクタコア"
 cores = "{n}コア"
 up_to = "{cores} 最大 {ghz}GHz"
+core = "コア{n}"  # swex
 
 [battery]
 charging = "充電中"
@@ -62,11 +65,13 @@ unknown = "不明"
 capacity_left = "最大容量 {share}%"
 low = "バッテリー残量 {level}%"
 charge_to_install = "{least}% を超えるとインストール可能"
+low_alert = "バッテリー残量不足"  # swex
+low_alert_says = "残り {level}% です。充電してください。"  # swex
 
 [lock]
-swipe = "上にスワイプして開く"
-charging = "{level}% 充電中"
-battery_low = "バッテリー残量不足"
+swipe = "上にスワイプして開く"  # swex
+charging = "{level}% 充電中"  # swex
+battery_low = "バッテリー残量不足"  # swex
 
 [battery.health]
 good = "良好"
@@ -623,6 +628,7 @@ file_transfer = "ファイル転送"
 file_transfer_note = "オンにすると、内部ストレージの復号後に、パソコンから内部ストレージのファイルを管理できます。"
 debugging = "デバッグ"
 about = "情報"
+volume_keys = "音量キーでカーソルを移動"  # swex
 
 [reboot]
 to = "再起動先"
@@ -903,6 +909,7 @@ skyward_update = "skywardappudeto appudeto koushin saishin"
 specs = "shiyou supekku subetenoshiyou"
 license = "raisensu opunsosu"
 fonts = "fonto shotai toufuku"
+personalization = "kasutamaizu pasonaraizu"  # swex
 
 [backup]
 contents = "バックアップ内容"
@@ -1285,7 +1292,7 @@ enter_network_name = "ネットワーク名を入力してください"
 network_name_long = "ネットワーク名は {max} 文字以内にしてください"
 enter_password = "パスワードを入力してください"
 password_length = "8 文字以上 63 文字以下のパスワードを入力してください"
-desk_behind = "バックグラウンドはまだ使えません。プロセスはタスクマネージャーで管理してください。"
+desk_behind = "バックグラウンドはまだ使えません。プロセスはタスクマネージャーで管理してください。"  # swex
 
 [toast.back]
 wait_or_stop = "完了を待つか、停止してから戻ってください"
@@ -1378,6 +1385,10 @@ no_usb_drive = "USB ドライブなし"
 connect_usb_drive = "OTG で USB ドライブを接続すると、ここにファイルが表示されます。"
 usb_drive_format = "FAT32 または exFAT でフォーマットした USB ドライブを使用してください。{why}"
 
+# ─────────────────────────────────────────────
+# Below is Skyward-Extra's own. Upstream writes none of it.
+# ─────────────────────────────────────────────
+
 [arrange]
 title = "タイトル"
 title_on_desktop = "タイトルをデスクトップのアイコン名にも使う"
@@ -1393,3 +1404,141 @@ reset = "配置をリセット"
 entry = "リカバリホームをカスタマイズ"
 nothing_hidden = "外した項目はありません"
 reset_ask = "グループ、順序、表示項目は初期状態に戻ります。"
+
+[desk]
+# The desk's icons and the names of the pages they open. These move into
+# the app packages once apps are packages; see I18N-PLAN.md.
+recovery = "リカバリ"
+desktop = "デスクトップ"
+files = "ファイル"
+clock = "時計"
+calculator = "電卓"
+music = "音楽"
+browser = "ブラウザ"
+tasks = "タスクマネージャー"
+weather = "天気"
+store = "Aether ストア"
+apps = "アプリ"
+plugins = "プラグイン"
+coming_soon = "近日公開"
+apps_not_ready = "アプリはまだ準備中です"
+
+[personalization]
+# The personalization page and the two pickers under it.
+title = "カスタマイズ"
+ringtone = "着信音"
+sound_effects = "通知音"
+wallpaper = "壁紙"
+desk_wallpaper = "ホーム画面の壁紙"
+lock_wallpaper = "ロック画面の壁紙"
+sound = "サウンド"
+sound_pick_note = "まだ再生できません。選べる名前を並べているだけで、使用中のものに印が付いています。"
+wallpaper_pick_note = "タップすると切り替わります。使用中のものに印が付いています。"
+sound_note = "まだ音は出ません。開くと選べるものだけが並びます。壁紙はタップひとつで変わります。"
+
+[power]
+# The power menu's three keys and the card each one opens.
+off = "電源を切る"
+restart = "再起動"
+suspend = "サスペンド"
+off_says = "電源が切れます。"
+restart_says = "再起動します。"
+to_recovery = "リカバリへ再起動"
+to_bootloader = "ブートローダーへ再起動"
+suspend_says = "サスペンドすると Skyward-Extra は現在の状態を保ちます。別のシステムを起動し、電源を切らずに Skyward-Extra へ戻れば、サスペンド前の状態が復元されます。"
+
+[shade]
+# The shade's keys and what it says when it has nothing to show.
+wifi = "Wi-Fi"
+silence = "サイレント"
+vibrate = "バイブ"
+screenshot = "スクリーンショット"
+screen_off = "画面オフ"
+nothing = "通知はありません"
+clear_all = "すべて消去"
+
+[volume]
+# The volume card's two streams and its mute key.
+system = "システム（着信音と効果音）"
+media = "メディア（アプリと音楽）"
+mute = "ミュート"
+
+[notify]
+# What a banner over the clock says.
+stopwatch_running = "ストップウォッチが動作中です"
+timer_running = "タイマーが動作中です"
+back_to_clock = "タップして時計に戻る"
+
+[tasks]
+# The task manager's three faces and the readings on them.
+processes = "プロセス"
+services = "サービス"
+performance = "パフォーマンス"
+services_not_read = "サービスはまだ読み取っていません"
+running = "実行中"
+running_eco = "実行中（省電力）"
+suspended = "サスペンド中"
+in_use = "使用率"
+clock = "周波数"
+warmth = "温度"
+warmth_unit = "℃"
+end = "終了"
+cannot_end = "アプリはまだ終了できません"
+
+[music]
+# The player's two faces, its four filters and what an empty one says.
+songs = "曲一覧"
+playing = "再生中"
+filter_all = "すべて"
+filter_all_empty = "曲がありません"
+filter_album = "アルバム"
+filter_album_empty = "アルバムがありません"
+filter_artist = "アーティスト"
+filter_artist_empty = "アーティストがいません"
+filter_folder = "フォルダ"
+filter_folder_empty = "フォルダがありません"
+nothing_playing = "再生中の曲はありません"
+pick_one = "一覧から選んでください"
+
+[store]
+# Aether Store's foot, its search field and what an empty shelf says.
+home = "ホーム"
+all = "すべて"
+mine = "マイ"
+search_hint = "アプリ、プラグイン、書き込み用 zip を検索"
+nothing_recommended = "おすすめはまだありません"
+nothing_listed = "アプリがまだありません"
+nothing_installed = "インストール済みはありません"
+
+[calculator]
+# The calculator's two faces.
+calculate = "計算"
+convert = "換算"
+not_built = "換算はまだできません"
+
+[clock]
+# The clock's two faces, its two hints, and the timer's end.
+stopwatch = "ストップウォッチ"
+timer = "タイマー"
+start_stopwatch = "タップでストップウォッチを開始"
+set_timer = "目盛りを動かして時間を設定"
+timer_done = "タイマー終了"
+timer_done_says = "{minutes} 分のタイマーが終了しました"
+sound_row = "タイマー終了音"
+ticking_row = "時計の動作音"
+background_row = "バックグラウンドでも時計の音を鳴らす"
+timer_sound_default = "恋愛裁判"
+
+[font_license]
+# The About page's wordmark, and the license it comes under.
+brand = "ブランドロゴ"
+note = "ブランドロゴは Lexend Deca で組まれており、SIL オープンフォントライセンス 1.1 により無償で使用しています。フォントファイルは変更せず、本イメージとともにのみ配布され、単体で配布されることはありません。\n\nライセンス全文は /skyward/LexendDeca-OFL.txt にあり、openfontlicense.org でも参照できます。"
+
+[date.weekday]
+mon = "月"
+tue = "火"
+wed = "水"
+thu = "木"
+fri = "金"
+sat = "土"
+sun = "日"

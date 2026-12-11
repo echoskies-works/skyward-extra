@@ -85,8 +85,18 @@ fn main() {
     }
     let catalogs: Vec<Catalog> = LANGUAGES.iter().map(|l| read(&folder.join(format!("{}.toml", l.tag)), l.tag)).collect();
     let reference = &catalogs[LANGUAGES.iter().position(|l| l.tag == REFERENCE).unwrap()];
+    let mut short = Vec::new();
     for (language, catalog) in LANGUAGES.iter().zip(&catalogs) {
-        check(language, catalog, reference);
+        let count = check(language, catalog, reference);
+        if count > 0 {
+            short.push(format!("{} ({count})", language.tag));
+        }
+    }
+    if !short.is_empty() {
+        // One line, not one per text: a language being short is a state to
+        // know about, not a fault to stop for. What keeps the files whole is
+        // the test that reads them all.
+        println!("cargo:warning=locales: these read English for what they have not written yet: {}", short.join(", "));
     }
     let out = env::var("OUT_DIR").unwrap();
     fs::write(Path::new(&out).join("lang.rs"), languages(&catalogs).to_string()).unwrap();
@@ -196,14 +206,19 @@ fn forms_of(tag: &str) -> BTreeSet<String> {
     rules.categories().map(|c| FORMS.iter().find(|(_, form)| *form == c).unwrap().0.to_string()).collect()
 }
 
-/// Hold a language's file to the reference's: the same messages, each of
-/// the same kind and naming the same values, and a text that differs by
+/// Hold a language's file to the reference's: each of the same messages, each
+/// of the same kind and naming the same values, and a text that differs by
 /// number written in just the forms the language's numbers take.
-fn check(language: &Language, catalog: &Catalog, reference: &Catalog) {
+///
+/// A language may be short of a text the reference has: what it has not
+/// written yet is read in English, and the count comes back to be told once
+/// rather than a page at a time. A text it has and the reference does not is
+/// still a fault — that is a name typed wrong, and silence would turn it into
+/// an English line on a page that meant to say something else.
+fn check(language: &Language, catalog: &Catalog, reference: &Catalog) -> usize {
     let tag = language.tag;
     let name = |path: &Vec<String>| path.join(".");
     let missing: Vec<String> = reference.messages.keys().filter(|k| !catalog.messages.contains_key(*k)).map(name).collect();
-    assert!(missing.is_empty(), "{tag}.toml lacks what {REFERENCE}.toml has: {}", missing.join(", "));
     let extra: Vec<String> = catalog.messages.keys().filter(|k| !reference.messages.contains_key(*k)).map(name).collect();
     assert!(extra.is_empty(), "{tag}.toml has what {REFERENCE}.toml lacks: {}", extra.join(", "));
     let forms = forms_of(tag);
@@ -222,6 +237,7 @@ fn check(language: &Language, catalog: &Catalog, reference: &Catalog) {
             assert!(written == forms, "{tag}.toml: `{at}` is written for {written:?}, and the language's numbers take the forms {forms:?}");
         }
     }
+    missing.len()
 }
 
 /// The languages as the code has them.
@@ -291,7 +307,7 @@ fn texts(catalogs: &[Catalog], reference: &Catalog) -> TokenStream {
         let (key, tables) = path.split_last().unwrap();
         let module = tables.iter().fold(&mut root, |module, table| module.modules.entry(table.clone()).or_default());
         let at = path.join(".");
-        let each: Vec<&Message> = catalogs.iter().map(|c| &c.messages[path]).collect();
+        let each: Vec<&Message> = catalogs.iter().map(|c| c.messages.get(path).unwrap_or(theirs)).collect();
         module.messages.push(match theirs {
             Message::Flag(_) => {
                 let name = format_ident!("{}", key.to_uppercase());

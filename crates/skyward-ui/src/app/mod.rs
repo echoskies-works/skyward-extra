@@ -14,7 +14,7 @@ use crate::font::Fonts;
 use crate::geom::Rect;
 use crate::glow::{self, GlowClock};
 use crate::icons;
-use crate::lang::{Lang, Text, same, tri};
+use crate::lang::{Lang, Text, same};
 use crate::motion::{self, Spring};
 use crate::pages::{self, Band, Ctx, PersonalPick};
 use crate::search;

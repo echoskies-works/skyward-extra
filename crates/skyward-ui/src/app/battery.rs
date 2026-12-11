@@ -8,7 +8,7 @@
 //! taken away, and the step already said stays said until the battery is
 //! back above [`RECOVERED`].
 
-use crate::tr;
+use crate::texts;
 use super::*;
 
 /// The levels a battery running down is said at, from the least short of
@@ -24,17 +24,12 @@ pub(super) const BATTERY_LEVELS: [u8; 3] = [20, 10, 3];
 pub(super) const RECOVERED: u8 = 22;
 
 /// The card's heading, and the one key that puts it away.
-const LOW_BATTERY: Text = tri("电池电量不足", "電池電力不足", "Battery low");
-const OK: Text = tri("确定", "確定", "OK");
+const LOW_BATTERY: Text = texts::battery::LOW_ALERT;
+const OK: Text = texts::common::OK;
 
 /// What the card says of a battery at `level`.
 fn words(l: Lang, level: u8) -> String {
-    tr!(
-        l,
-        "电量仅剩余 {level}%，请及时充电。",
-        "電量僅剩餘 {level}%，請及時充電。",
-        "Only {level}% is left. Charge it soon."
-    )
+    texts::battery::low_alert_says(l, level)
 }
 
 /// Which step of [`BATTERY_LEVELS`] a battery at `level` stands at, nought

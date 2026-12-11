@@ -9,6 +9,7 @@ lowercase_after_first = false
 [date]
 day = "{year}年{month}{d}日"
 at = "{date} {clock}"
+lock = "{month}{d}日 {weekday}"  # swex
 
 [date.month]
 january = "1月"
@@ -43,6 +44,7 @@ share_done = "已完成 {p}%"
 actions = "操作"
 notes = "注意事项"
 with_reason = "{what}：{why}"
+ok = "确定"  # swex
 
 [specs.cpu]
 cores_1 = "一核"
@@ -52,6 +54,7 @@ cores_6 = "六核"
 cores_8 = "八核"
 cores = "{n}核"
 up_to = "{cores} 最高 {ghz}GHz"
+core = "核心{n}"  # swex
 
 [battery]
 charging = "充电中"
@@ -62,11 +65,13 @@ unknown = "状态未知"
 capacity_left = "剩余容量 {share}%"
 low = "电量仅剩 {level}%"
 charge_to_install = "充电至 {least}% 以上才能安装"
+low_alert = "电池电量不足"  # swex
+low_alert_says = "电量仅剩余 {level}%，请及时充电。"  # swex
 
 [lock]
-swipe = "上滑解锁"
-charging = "正在充电 {level}%"
-battery_low = "电池电量不足"
+swipe = "上滑解锁"  # swex
+charging = "正在充电 {level}%"  # swex
+battery_low = "电池电量不足"  # swex
 
 [battery.health]
 good = "良好"
@@ -623,6 +628,7 @@ file_transfer = "文件传输"
 file_transfer_note = "开启后，可在电脑上管理内部存储中的文件，需先完成「解密」。"
 debugging = "调试"
 about = "关于"
+volume_keys = "音量键用作光标"  # swex
 
 [reboot]
 to = "重启到"
@@ -903,6 +909,7 @@ skyward_update = "skywardgengxin skywardgx shengji xiazai"
 specs = "quanbucanshuyuxinxi qbcsyxx canshu"
 license = "kaiyuanxuke kyxk"
 fonts = "jiemianziti jmzt ziti dengkuan"
+personalization = "gexinghua gxh bizhi lingsheng yinxiao"  # swex
 
 [backup]
 contents = "备份内容"
@@ -1285,7 +1292,7 @@ enter_network_name = "请输入网络名称"
 network_name_long = "网络名称不能超过 {max} 个字符"
 enter_password = "请输入密码"
 password_length = "请输入 8 到 63 位密码"
-desk_behind = "后台系统还没做好，请使用任务管理器管理进程。"
+desk_behind = "后台系统还没做好，请使用任务管理器管理进程。"  # swex
 
 [toast.back]
 wait_or_stop = "请等待完成或停止后再返回"
@@ -1378,6 +1385,10 @@ no_usb_drive = "未连接 U 盘"
 connect_usb_drive = "通过 OTG 连接 U 盘后，将在此显示其中的文件。"
 usb_drive_format = "请使用 FAT32 或 exFAT 格式的 U 盘。{why}"
 
+# ─────────────────────────────────────────────
+# Below is Skyward-Extra's own. Upstream writes none of it.
+# ─────────────────────────────────────────────
+
 [arrange]
 title = "标题"
 title_on_desktop = "标题也应用至桌面图标名称"
@@ -1393,3 +1404,141 @@ reset = "恢复默认排布"
 entry = "自定义恢复模式页"
 nothing_hidden = "没有已移除的选项"
 reset_ask = "首页的分组、顺序和显示项都会回到初始状态。"
+
+[desk]
+# The desk's icons and the names of the pages they open. These move into
+# the app packages once apps are packages; see I18N-PLAN.md.
+recovery = "恢复模式"
+desktop = "桌面"
+files = "文件管理"
+clock = "时钟"
+calculator = "计算器"
+music = "音乐"
+browser = "浏览器"
+tasks = "任务管理器"
+weather = "天气"
+store = "Aether 商店"
+apps = "应用"
+plugins = "插件"
+coming_soon = "敬请期待"
+apps_not_ready = "应用还没做好"
+
+[personalization]
+# The personalization page and the two pickers under it.
+title = "个性化选项"
+ringtone = "铃声"
+sound_effects = "通知声音"
+wallpaper = "壁纸"
+desk_wallpaper = "桌面壁纸"
+lock_wallpaper = "锁屏壁纸"
+sound = "声音"
+sound_pick_note = "还不能播放，这里只列出可以选的名字，正在使用的已打勾。"
+wallpaper_pick_note = "点一下即可更换，正在使用的已打勾。"
+sound_note = "声音还不能播放，点开只能看到有哪些可选；壁纸点一下就能换。"
+
+[power]
+# The power menu's three keys and the card each one opens.
+off = "关机"
+restart = "重启"
+suspend = "挂起"
+off_says = "您的手机将会关机。"
+restart_says = "您的手机将会重新启动。"
+to_recovery = "重启到 Recovery"
+to_bootloader = "重启到 Bootloader"
+suspend_says = "挂起后，Skyward-Extra当前状态将保留，随后您可以启动至其他操作系统，只要不关机再启动回Skyward-Extra，就会恢复挂起之前的状态。"
+
+[shade]
+# The shade's keys and what it says when it has nothing to show.
+wifi = "无线网络"
+silence = "静音"
+vibrate = "振动"
+screenshot = "截图"
+screen_off = "熄屏"
+nothing = "暂无通知"
+clear_all = "全部清除"
+
+[volume]
+# The volume card's two streams and its mute key.
+system = "系统（铃声和音效）"
+media = "媒体（应用和音乐）"
+mute = "静音"
+
+[notify]
+# What a banner over the clock says.
+stopwatch_running = "秒表仍在运行中"
+timer_running = "计时器仍在运行中"
+back_to_clock = "点击此处以返回时钟"
+
+[tasks]
+# The task manager's three faces and the readings on them.
+processes = "进程"
+services = "服务"
+performance = "性能"
+services_not_read = "还没有读取服务"
+running = "运行中"
+running_eco = "运行中（节能）"
+suspended = "已挂起"
+in_use = "总使用率"
+clock = "频率"
+warmth = "温度"
+warmth_unit = "℃"
+end = "结束"
+cannot_end = "还不能结束应用"
+
+[music]
+# The player's two faces, its four filters and what an empty one says.
+songs = "列表"
+playing = "播放"
+filter_all = "全部"
+filter_all_empty = "还没有歌曲"
+filter_album = "专辑"
+filter_album_empty = "还没有专辑"
+filter_artist = "艺术家"
+filter_artist_empty = "还没有艺术家"
+filter_folder = "文件夹"
+filter_folder_empty = "还没有文件夹"
+nothing_playing = "没有在放的歌"
+pick_one = "去列表点一首"
+
+[store]
+# Aether Store's foot, its search field and what an empty shelf says.
+home = "首页"
+all = "全部"
+mine = "我的"
+search_hint = "搜索应用、插件或刷机包"
+nothing_recommended = "还没有推荐"
+nothing_listed = "还没有应用"
+nothing_installed = "还没有安装"
+
+[calculator]
+# The calculator's two faces.
+calculate = "计算"
+convert = "换算"
+not_built = "换算还没做好"
+
+[clock]
+# The clock's two faces, its two hints, and the timer's end.
+stopwatch = "秒表"
+timer = "计时"
+start_stopwatch = "点击启动秒表"
+set_timer = "滑动尺子以计时"
+timer_done = "计时结束"
+timer_done_says = "时长为{minutes}分钟的计时已结束"
+sound_row = "计时结束声音"
+ticking_row = "钟表运作音效"
+background_row = "后台仍播放钟表运作声音"
+timer_sound_default = "恋爱裁判"
+
+[font_license]
+# The About page's wordmark, and the license it comes under.
+brand = "品牌字标"
+note = "关于页的字标使用 Lexend Deca 字体，依据 SIL 开源字体许可证 1.1 版免费使用。字体文件未经修改，仅随本镜像提供，不单独分发。\n\n许可证全文位于 /skyward/LexendDeca-OFL.txt，也可在 openfontlicense.org 查看。"
+
+[date.weekday]
+mon = "周一"
+tue = "周二"
+wed = "周三"
+thu = "周四"
+fri = "周五"
+sat = "周六"
+sun = "周日"

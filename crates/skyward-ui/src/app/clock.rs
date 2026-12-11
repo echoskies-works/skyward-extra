@@ -2,9 +2,9 @@
 //! watch keeps, and how often the page has to be told to draw again while
 //! either count runs. The page that shows it is in `pages`.
 
-use super::{Action, App, tri};
+use crate::texts;
+use super::{Action, App};
 use crate::lang::Text;
-use crate::tr;
 
 /// The two faces of the clock: the time counted up from nothing, and the
 /// time counted down to nothing. The bar at the foot of the page shows one
@@ -494,8 +494,8 @@ impl Clock {
     }
 }
 
-const TIMER_DONE_TITLE: Text = tri("计时结束", "計時結束", "Timer done");
-const TIMER_DONE_OK: Text = tri("确定", "確定", "OK");
+const TIMER_DONE_TITLE: Text = texts::clock::TIMER_DONE;
+const TIMER_DONE_OK: Text = texts::common::OK;
 
 impl App {
     /// The timer ran out: write what finished into the common sheet and
@@ -503,12 +503,7 @@ impl App {
     /// sheet's one key, in [`App::act`], is what stops it.
     pub(super) fn show_timer_done(&mut self, minutes: u64, now: u64) {
         let lang = self.state.lang;
-        let said = tr!(
-            lang,
-            "时长为{minutes}分钟的计时已结束",
-            "時長為{minutes}分鐘的計時已結束",
-            "The {minutes}-minute timer has ended"
-        );
+        let said = texts::clock::timer_done_says(lang, minutes);
         self.show_sheet(TIMER_DONE_TITLE, said, vec![vec![(TIMER_DONE_OK, Action::TimerDoneOk)]], now);
     }
 }

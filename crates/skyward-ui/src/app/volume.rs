@@ -1,6 +1,7 @@
 //! The volume panel: the card the volume keys put up when they turn the
 //! volume rather than the light, and the finger working it.
 
+use crate::texts;
 use super::*;
 
 impl App {
@@ -16,9 +17,9 @@ impl App {
             out,
             &t,
             f,
-            l.among("系统（铃声和音效）", "系統（鈴聲和音效）", "System (ringtone and sounds)"),
-            l.among("媒体（应用和音乐）", "媒體（應用和音樂）", "Media (apps and music)"),
-            l.among("静音", "靜音", "Mute"),
+            l.pick(texts::volume::SYSTEM),
+            l.pick(texts::volume::MEDIA),
+            l.pick(texts::volume::MUTE),
             self.state.system_volume,
             self.state.media_volume,
             self.state.volume_media,

@@ -8,10 +8,10 @@
 //! whatever it has covered. What it is pulled to is how far it has come —
 //! nought put away, one all the way — and the finger moves it one for one.
 
+use crate::texts;
 use super::*;
 use crate::icons::{self, Icon};
 use crate::theme::Palette;
-use crate::tr;
 
 /// How far down a finger drags, as a share of the screen's height, for
 /// letting go to leave the panel out rather than send it back.
@@ -87,38 +87,38 @@ pub(super) const SHADE_KEYS: [(ShadeKey, Icon, Text); 8] = [
     (
         ShadeKey::Wlan,
         Icon::Wlan,
-        tri("无线网络", "無線網路", "Wi-Fi"),
+        texts::shade::WIFI,
     ),
     (
         ShadeKey::Theme,
         Icon::Moon,
-        tri("深色模式", "深色模式", "Dark mode"),
+        texts::settings::DARK_MODE,
     ),
-    (ShadeKey::Mute, Icon::Bell, tri("静音", "靜音", "Silence")),
+    (ShadeKey::Mute, Icon::Bell, texts::shade::SILENCE),
     (
         ShadeKey::Vibrate,
         Icon::Phone,
-        tri("振动", "振動", "Vibrate"),
+        texts::shade::VIBRATE,
     ),
     (
         ShadeKey::Shot,
         Icon::Screenshot,
-        tri("截图", "截圖", "Screenshot"),
+        texts::shade::SCREENSHOT,
     ),
     (
         ShadeKey::Sleep,
         Icon::Lock,
-        tri("熄屏", "熄屏", "Screen off"),
+        texts::shade::SCREEN_OFF,
     ),
     (
         ShadeKey::Restart,
         Icon::Replay,
-        tri("重启", "重啟", "Restart"),
+        texts::power::RESTART,
     ),
     (
         ShadeKey::PowerOff,
         Icon::Power,
-        tri("关机", "關機", "Power off"),
+        texts::power::OFF,
     ),
 ];
 
@@ -565,7 +565,7 @@ impl App {
             // title, is what reads on the wallpaper behind it.
             body.text_center(
                 &f.body,
-                &tr!(lang, "暂无通知", "暫無通知", "No notifications"),
+                lang.pick(texts::shade::NOTHING),
                 w as f32 / 2.0,
                 m.dp(BODY_TOP_DP) + m.dp(CARD_H_DP) / 2.0,
                 m.dp(CARD_BODY_DP),
@@ -594,7 +594,7 @@ impl App {
             body.fill_round_rect(c.x, c.y - body_top, c.w, c.h, c.h / 2.0, pal.card);
             body.text_center(
                 &f.value,
-                &tr!(lang, "全部清除", "全部清除", "Clear all"),
+                lang.pick(texts::shade::CLEAR_ALL),
                 c.x + c.w / 2.0,
                 c.y - body_top + c.h / 2.0,
                 m.dp(CARD_BODY_DP),

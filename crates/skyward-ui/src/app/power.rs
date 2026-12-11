@@ -2,6 +2,7 @@
 //! screen a cable going in brings up.
 
 use super::*;
+use crate::texts;
 use crate::icons::Icon;
 
 /// The power menu as it shows: the entry the volume keys are on, once they
@@ -54,9 +55,9 @@ pub(super) fn black_level(ms: u64, span: u64) -> f32 {
 }
 
 const POWER_CHOICES: [(PowerChoice, Text); 3] = [
-    (PowerChoice::PowerOff, tri("关机", "關機", "Power off")),
-    (PowerChoice::Restart, tri("重启", "重啟", "Restart")),
-    (PowerChoice::Suspend, tri("挂起", "掛起", "Suspend")),
+    (PowerChoice::PowerOff, texts::power::OFF),
+    (PowerChoice::Restart, texts::power::RESTART),
+    (PowerChoice::Suspend, texts::power::SUSPEND),
 ];
 
 /// The glyph on each key, in the order above: the power sign, a ring running
@@ -115,26 +116,26 @@ pub(super) fn power_confirm(
     choice: PowerChoice,
     lang: crate::lang::Lang,
 ) -> (Text, String, dialog::SheetRows) {
-    let ok: Text = tri("确定", "確定", "OK");
-    let cancel: Text = tri("取消", "取消", "Cancel");
+    let ok: Text = texts::common::OK;
+    let cancel: Text = texts::common::CANCEL;
     match choice {
         PowerChoice::PowerOff => (
-            tri("关机", "關機", "Power off"),
-            lang.among("您的手机将会关机。", "您的手機將會關機。", "Your phone will power off.").to_string(),
+            texts::power::OFF,
+            lang.pick(texts::power::OFF_SAYS).to_string(),
             vec![vec![(ok, Action::PowerExit(Target::PowerOff)), (cancel, Action::SheetCancel)]],
         ),
         PowerChoice::Restart => (
-            tri("重启", "重啟", "Restart"),
-            lang.among("您的手机将会重新启动。", "您的手機將會重新啟動。", "Your phone will restart.").to_string(),
+            texts::power::RESTART,
+            lang.pick(texts::power::RESTART_SAYS).to_string(),
             vec![
                 vec![(ok, Action::PowerExit(Target::System)), (cancel, Action::SheetCancel)],
-                vec![(tri("重启到Recovery", "重啟到Recovery", "Restart to recovery"), Action::PowerExit(Target::Recovery))],
-                vec![(tri("重启到Bootloader", "重啟到Bootloader", "Restart to bootloader"), Action::PowerExit(Target::Bootloader))],
+                vec![(texts::power::TO_RECOVERY, Action::PowerExit(Target::Recovery))],
+                vec![(texts::power::TO_BOOTLOADER, Action::PowerExit(Target::Bootloader))],
             ],
         ),
         PowerChoice::Suspend => (
-            tri("挂起", "掛起", "Suspend"),
-            lang.among("挂起后，Skyward-Extra当前状态将保留，随后您可以启动至其他操作系统，只要不关机再启动回Skyward-Extra，就会恢复挂起之前的状态。", "掛起後，Skyward-Extra當前狀態將保留，隨後您可以啟動至其他操作系統，只要不關機再啟動回Skyward-Extra，就會恢復掛起之前的狀態。", "Once suspended, Skyward-Extra keeps its current state. Start another system, then return to Skyward-Extra without powering off and the state before suspending is restored.").to_string(),
+            texts::power::SUSPEND,
+            lang.pick(texts::power::SUSPEND_SAYS).to_string(),
             vec![vec![(ok, Action::SheetCancel), (cancel, Action::SheetCancel)]],
         ),
     }
@@ -544,7 +545,7 @@ mod tests {
         );
         assert!(app.power_menu.is_none(), "the menu went");
         let sheet = app.sheet.as_ref().unwrap();
-        assert_eq!(sheet.title, tri("关机", "關機", "Power off"));
+        assert_eq!(sheet.title, texts::power::OFF);
         assert_eq!(sheet.body, "您的手机将会关机。");
     }
 
@@ -689,7 +690,7 @@ mod tests {
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.act(Action::PowerMenuChoice(PowerChoice::Restart), 0);
         let sheet = app.sheet.as_ref().unwrap();
-        assert_eq!(sheet.title, tri("重启", "重啟", "Restart"));
+        assert_eq!(sheet.title, texts::power::RESTART);
         assert_eq!(sheet.body, "您的手机将会重新启动。");
         let rows = sheet.rows.clone();
         assert_eq!(rows.len(), 3, "确定/取消, then two whole rows");
@@ -779,7 +780,7 @@ mod tests {
         let sheet = app.sheet.as_ref().unwrap();
         assert_eq!(
             sheet.title,
-            tri("挂起", "掛起", "Suspend")
+            texts::power::SUSPEND
         );
         assert!(
             sheet.rows[0].iter().all(|(_, a)| *a == Action::SheetCancel),

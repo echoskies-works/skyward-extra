@@ -15,7 +15,7 @@ use crate::files;
 use crate::fmt::{self, Verb};
 use crate::font::Fonts;
 use crate::geom::Rect;
-use crate::lang::{same, tri, Lang, Text};
+use crate::lang::{same, Lang, Text};
 use crate::rechome;
 use crate::search;
 use crate::term::{self, Term};
@@ -175,15 +175,15 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
 
 /// The home page's large title: the mode the recovery is in, not the name
 /// of the build. The name is kept for the About page's wordmark alone.
-pub const HOME_TITLE: Text = tri("恢复模式", "恢復模式", "Recovery");
-pub const SEARCH_HINT: Text = tri("搜索功能与分区", "搜尋功能與分割區", "Search features and partitions");
+pub const HOME_TITLE: Text = texts::desk::RECOVERY;
+pub const SEARCH_HINT: Text = texts::search::HINT;
 
 /// The desktop's title, never shown large but kept for the page's records.
-pub const DESKTOP_TITLE: Text = tri("桌面", "桌面", "Desktop");
+pub const DESKTOP_TITLE: Text = texts::desk::DESKTOP;
 /// The calculator's title, and the name of its icon on the desktop.
-pub const CALC_TITLE: Text = tri("计算器", "計算機", "Calculator");
+pub const CALC_TITLE: Text = texts::desk::CALCULATOR;
 /// The clock's title, and the name of its icon on the desktop.
-pub const CLOCK_TITLE: Text = tri("时钟", "時鐘", "Clock");
+pub const CLOCK_TITLE: Text = texts::desk::CLOCK;
 
 /// Where the phone can restart to, and what is said under the name of one
 /// that wants it.
@@ -198,25 +198,17 @@ const REBOOT_TARGETS: [(Text, Option<Text>); 6] = [
 
 /// The rows and words only this build has, which the languages' files have
 /// yet to learn: the personalisation page and its pickers.
-const PERSONALIZATION: Text = tri("个性化选项", "個人化選項", "Personalization");
-const RINGTONE: Text = tri("铃声", "鈴聲", "Ringtone");
-const SOUND_EFFECTS: Text = tri("通知声音", "通知聲音", "Notification sounds");
-const WALLPAPER_TITLE: Text = tri("壁纸", "桌布", "Wallpaper");
-const DESK_WALLPAPER: Text = tri("桌面壁纸", "桌面桌布", "Desktop wallpaper");
-const LOCK_WALLPAPER: Text = tri("锁屏壁纸", "鎖定畫面桌布", "Lock screen wallpaper");
+const PERSONALIZATION: Text = texts::personalization::TITLE;
+const RINGTONE: Text = texts::personalization::RINGTONE;
+const SOUND_EFFECTS: Text = texts::personalization::SOUND_EFFECTS;
+const WALLPAPER_TITLE: Text = texts::personalization::WALLPAPER;
+const DESK_WALLPAPER: Text = texts::personalization::DESK_WALLPAPER;
+const LOCK_WALLPAPER: Text = texts::personalization::LOCK_WALLPAPER;
 /// The note under the sound pickers, which only list: there is no sound
 /// layer to play them with yet.
-const SOUND_PICK_NOTE: Text = tri(
-    "还不能播放，这里只列出可以选的名字，正在使用的已打勾。",
-    "還不能播放，這裡只列出可以選的名字，正在使用的已打勾。",
-    "Sound cannot play yet; this only lists the names there are, the one in use ticked.",
-);
+const SOUND_PICK_NOTE: Text = texts::personalization::SOUND_PICK_NOTE;
 /// The note under the wallpaper pickers, where a row answers a touch.
-const WALLPAPER_PICK_NOTE: Text = tri(
-    "点一下即可更换，正在使用的已打勾。",
-    "點一下即可更換，正在使用的已打勾。",
-    "Tap one to change it; the one in use is ticked.",
-);
+const WALLPAPER_PICK_NOTE: Text = texts::personalization::WALLPAPER_PICK_NOTE;
 /// A canvas for a page `h` tall in the colour `bg`, holding the rows `cx`
 /// asks to be drawn.
 fn sheet(cx: &Ctx, h: u32, bg: Rgba) -> Canvas {
@@ -266,25 +258,25 @@ struct DeskApp {
 /// The desktop's icons, laid out four to a row in the order written here.
 const DESKTOP_APPS: [DeskApp; 9] = [
     DeskApp {
-        name: tri("恢复模式", "恢復模式", "Recovery"),
+        name: texts::desk::RECOVERY,
         icon: Icon::Gear,
         color: Rgba::rgb(0x33, 0x82, 0xf5),
         opens: Screen::Home,
     },
     DeskApp {
-        name: tri("文件管理", "檔案管理", "Files"),
+        name: texts::desk::FILES,
         icon: Icon::Folder,
         color: Rgba::rgb(0xf2, 0x9d, 0x22),
         opens: Screen::Files,
     },
     DeskApp {
-        name: tri("时钟", "時鐘", "Clock"),
+        name: texts::desk::CLOCK,
         icon: Icon::Clock,
         color: Rgba::rgb(0x11, 0xb8, 0x81),
         opens: Screen::Clock,
     },
     DeskApp {
-        name: tri("计算器", "計算機", "Calculator"),
+        name: texts::desk::CALCULATOR,
         icon: Icon::Calculator,
         color: Rgba::rgb(0x67, 0x6e, 0x7a),
         opens: Screen::Calculator,
@@ -294,25 +286,25 @@ const DESKTOP_APPS: [DeskApp; 9] = [
     // is anything to hear, to read or to look up. An empty page says what a
     // stop used to say, and does not cost a restart to read.
     DeskApp {
-        name: tri("音乐", "音樂", "Music"),
+        name: texts::desk::MUSIC,
         icon: Icon::Music,
         color: Rgba::rgb(0xf2, 0x6b, 0x3a),
         opens: Screen::Music,
     },
     DeskApp {
-        name: tri("浏览器", "瀏覽器", "Browser"),
+        name: texts::desk::BROWSER,
         icon: Icon::Browser,
         color: Rgba::rgb(0x1f, 0xa8, 0xb8),
         opens: Screen::Browser,
     },
     DeskApp {
-        name: tri("任务管理器", "工作管理員", "Tasks"),
+        name: texts::desk::TASKS,
         icon: Icon::Tasks,
         color: Rgba::rgb(0x7a, 0x5c, 0xf0),
         opens: Screen::Tasks,
     },
     DeskApp {
-        name: tri("天气", "天氣", "Weather"),
+        name: texts::desk::WEATHER,
         icon: Icon::Weather,
         color: Rgba::rgb(0x2c, 0xa6, 0xdd),
         opens: Screen::Weather,
@@ -322,7 +314,7 @@ const DESKTOP_APPS: [DeskApp; 9] = [
     // is anything to list. Its tile is the one gold on the desktop, so it
     // is found by its colour before its name is read.
     DeskApp {
-        name: tri("Aether 商店", "Aether 商店", "Aether Store"),
+        name: texts::desk::STORE,
         icon: Icon::Store,
         color: Rgba::rgb(0xd9, 0xa2, 0x1b),
         opens: Screen::Store,
@@ -583,17 +575,17 @@ fn face_tabs<T: Copy + PartialEq>(
 
 /// The player's two faces, in the order it names them across its top: the
 /// songs, and the one being played.
-const MUSIC_FACES: [(MusicFace, Text); 2] = [(MusicFace::List, tri("列表", "清單", "Songs")), (MusicFace::Play, tri("播放", "播放", "Playing"))];
+const MUSIC_FACES: [(MusicFace, Text); 2] = [(MusicFace::List, texts::music::SONGS), (MusicFace::Play, texts::music::PLAYING)];
 
 /// The four shelves the player's list can look at, in the order the page
 /// names them under its two faces: every song at once, and the three ways
 /// songs are kept. Each carries what the list says while it is empty, none
 /// of the four having anything on it yet.
 const MUSIC_FILTERS: [(MusicFilter, Text, Text); 4] = [
-    (MusicFilter::All, tri("全部", "全部", "All"), tri("还没有歌曲", "還沒有歌曲", "No songs yet")),
-    (MusicFilter::Album, tri("专辑", "專輯", "Albums"), tri("还没有专辑", "還沒有專輯", "No albums yet")),
-    (MusicFilter::Artist, tri("艺术家", "藝術家", "Artists"), tri("还没有艺术家", "還沒有藝術家", "No artists yet")),
-    (MusicFilter::Folder, tri("文件夹", "資料夾", "Folders"), tri("还没有文件夹", "還沒有資料夾", "No folders yet")),
+    (MusicFilter::All, texts::music::FILTER_ALL, texts::music::FILTER_ALL_EMPTY),
+    (MusicFilter::Album, texts::music::FILTER_ALBUM, texts::music::FILTER_ALBUM_EMPTY),
+    (MusicFilter::Artist, texts::music::FILTER_ARTIST, texts::music::FILTER_ARTIST_EMPTY),
+    (MusicFilter::Folder, texts::music::FILTER_FOLDER, texts::music::FILTER_FOLDER_EMPTY),
 ];
 
 /// The row of shelves under the two faces, copied from the stock recorder's
@@ -697,9 +689,9 @@ fn music_play(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang) {
 
     // The name of what is playing and, under it, the act that would start it:
     // the two lines a song's cover carries once there is one.
-    let said = l.among("没有在放的歌", "沒有在放的歌", "Nothing playing");
+    let said = l.pick(texts::music::NOTHING_PLAYING);
     c.text_center(&f.heading, said, mid, top + cover + m.dp(46.0), m.dp(20.0), t.pal.text);
-    let ask = l.among("去列表点一首", "去清單點一首", "Pick one from the list");
+    let ask = l.pick(texts::music::PICK_ONE);
     c.text_center(&f.label, ask, mid, top + cover + m.dp(76.0), m.sub_px, t.pal.subtitle);
 
     // The line the count runs along, with nothing run along it yet.
@@ -723,9 +715,9 @@ fn music_play(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang) {
 /// the processes the machine runs, the services it keeps and the performance
 /// it runs them at.
 const TASKS_FACES: [(TasksFace, Text); 3] = [
-    (TasksFace::Process, tri("进程", "進程", "Processes")),
-    (TasksFace::Service, tri("服务", "服務", "Services")),
-    (TasksFace::Performance, tri("性能", "效能", "Performance")),
+    (TasksFace::Process, texts::tasks::PROCESSES),
+    (TasksFace::Service, texts::tasks::SERVICES),
+    (TasksFace::Performance, texts::tasks::PERFORMANCE),
 ];
 
 /// The tasks page the desktop opens: the processes as a list, the services
@@ -753,7 +745,7 @@ pub fn tasks(cx: &Ctx) -> Frame {
         TasksFace::Performance => cpu_card(&mut c, cx, m.content_top),
         TasksFace::Process => process_face(&mut c, cx, m.content_top, &mut out),
         TasksFace::Service => {
-            let said = l.among("还没有读取服务", "還沒有讀取服務", "Services are not read yet");
+            let said = l.pick(texts::tasks::SERVICES_NOT_READ);
             c.text_center(&f.body, said, m.w as f32 / 2.0, m.h as f32 / 2.0, m.sub_px, t.pal.subtitle);
             m.h as f32
         }
@@ -809,14 +801,14 @@ fn process_face(c: &mut Canvas, cx: &Ctx, top: f32, out: &mut Vec<Hit>) -> f32 {
     }
 
     // The list's name over its card, as the performance face names its own.
-    let card = widgets::section_first(c, t, f, y + m.dp(8.0), l.among("应用", "應用", "Apps"));
+    let card = widgets::section_first(c, t, f, y + m.dp(8.0), l.pick(texts::desk::APPS));
 
     let row_h = m.row_h + m.dp(22.0);
     let w = m.w as f32 - m.margin * 2.0;
     let h = row_h * cx.tasks.len() as f32;
     c.fill_round_rect(m.margin, card, w, h, m.card_radius, t.pal.card);
 
-    let end = l.among("结束", "結束", "End");
+    let end = l.pick(texts::tasks::END);
     let bw = widgets::pill_width(c, t, f, end);
     for (k, task) in cx.tasks.iter().enumerate() {
         let row = card + row_h * k as f32;
@@ -859,18 +851,15 @@ fn cpu_card(c: &mut Canvas, cx: &Ctx, top: f32) -> f32 {
 
     let y = widgets::section_first(c, t, f, top, "CPU");
     let mut titles = vec![
-        l.among("总使用率", "總使用率", "In use").to_string(),
-        l.among("频率", "頻率", "Clock").to_string(),
-        l.among("温度", "溫度", "Warmth").to_string(),
+        l.pick(texts::tasks::IN_USE).to_string(),
+        l.pick(texts::tasks::CLOCK).to_string(),
+        l.pick(texts::tasks::WARMTH).to_string(),
     ];
     let mut trails = vec![use_share(perf.busy), clock_ghz(perf.khz()), warmth_c(perf.celsius, l)];
     for core in &perf.cores {
-        // The two Chinese say 核心0, as the cores are counted; English
-        // keeps the space its digits need.
-        let name = match l {
-            Lang::En => format!("Core {}", core.id),
-            _ => format!("核心{}", core.id),
-        };
+        // The two Chinese say 核心0, as the cores are counted; English keeps
+        // the space its digits need, and Japanese says コア0.
+        let name = texts::specs::cpu::core(l, core.id);
         titles.push(name);
         trails.push(format!("{}/{}", clock_ghz(core.khz), use_share(core.busy)));
     }
@@ -909,7 +898,7 @@ fn clock_ghz(khz: Option<u32>) -> String {
 
 /// How warm the processor is, as the performance face writes it.
 fn warmth_c(celsius: Option<f32>, l: Lang) -> String {
-    let unit = l.among("℃", "℃", "°C");
+    let unit = l.pick(texts::tasks::WARMTH_UNIT);
     match celsius {
         Some(celsius) => format!("{celsius:.0}{unit}"),
         None => format!("--{unit}"),
@@ -921,21 +910,21 @@ fn warmth_c(celsius: Option<f32>, l: Lang) -> String {
 /// already has. Each carries the placeholder mark it answers to until it
 /// has a sign of its own.
 const STORE_FOOT: [FootFace; 3] = [
-    FootFace { icon: Icon::Dot, name: tri("首页", "首頁", "Home"), action: Action::StoreFace(StoreFace::Home) },
-    FootFace { icon: Icon::Square, name: tri("全部", "全部", "All"), action: Action::StoreFace(StoreFace::All) },
-    FootFace { icon: Icon::Ring, name: tri("我的", "我的", "Mine"), action: Action::StoreFace(StoreFace::Mine) },
+    FootFace { icon: Icon::Dot, name: texts::store::HOME, action: Action::StoreFace(StoreFace::Home) },
+    FootFace { icon: Icon::Square, name: texts::store::ALL, action: Action::StoreFace(StoreFace::All) },
+    FootFace { icon: Icon::Ring, name: texts::store::MINE, action: Action::StoreFace(StoreFace::Mine) },
 ];
 
 /// What the store calls itself in the pages' large type. The front and
 /// everything it lists carry it; the phone's own face is left bare until it
 /// has a shape of its own.
-const STORE_NAME: Text = tri("Aether 商店", "Aether 商店", "Aether Store");
+const STORE_NAME: Text = texts::desk::STORE;
 
 /// What the front's search bar asks for. There is nothing to search yet —
 /// no shelf, no catalogue, no package — so the words name what will be
 /// searched once there is.
 const STORE_SEARCH_HINT: Text =
-    tri("搜索应用、插件或刷机包", "搜尋應用、外掛或刷機包", "Search apps, plugins or flashable zips");
+    texts::store::SEARCH_HINT;
 
 /// The Aether store the desktop opens: what it puts in front, all it lists
 /// and the apps the phone already has. None of the three has a shelf behind
@@ -954,9 +943,9 @@ pub fn store(cx: &Ctx) -> Frame {
     let mut hits = Vec::new();
 
     let said = match cx.state.store_face {
-        StoreFace::Home => l.among("还没有推荐", "還沒有推薦", "Nothing is recommended yet"),
-        StoreFace::All => l.among("还没有应用", "還沒有應用", "No apps are listed yet"),
-        StoreFace::Mine => l.among("还没有安装", "還沒有安裝", "Nothing is installed yet"),
+        StoreFace::Home => l.pick(texts::store::NOTHING_RECOMMENDED),
+        StoreFace::All => l.pick(texts::store::NOTHING_LISTED),
+        StoreFace::Mine => l.pick(texts::store::NOTHING_INSTALLED),
     };
 
     // The front keeps the search bar where the recovery's own page keeps
@@ -1012,7 +1001,7 @@ const CALC_ORANGE: Rgba = Rgba::rgb(255, 105, 0);
 /// touch, and a finger dragged level across the page turns to the other, the
 /// way the clock's two words and the clock's page do.
 const CALC_FACES: [(CalcFace, Text); 2] =
-    [(CalcFace::Sum, tri("计算", "計算", "Calculate")), (CalcFace::Convert, tri("换算", "換算", "Convert"))];
+    [(CalcFace::Sum, texts::calculator::CALCULATE), (CalcFace::Convert, texts::calculator::CONVERT)];
 
 /// The calculator's keys, in the order a calculator lays them out, with
 /// `=` where the right hand of the last row ends. The left of the last row
@@ -1105,7 +1094,7 @@ pub fn calculator(cx: &Ctx) -> Frame {
     // The units page is named and not built: it says so where the figures
     // and the keys would stand, and takes no key of its own.
     if cx.state.calc_face == CalcFace::Convert {
-        let said = l.among("换算还没做好", "換算還沒做好", "Conversion is not built yet");
+        let said = l.pick(texts::calculator::NOT_BUILT);
         c.text_center(&f.body, said, m.w as f32 / 2.0, m.h as f32 / 2.0, m.sub_px, t.pal.subtitle);
         return Frame {
             back: false,
@@ -1182,7 +1171,7 @@ pub fn calculator(cx: &Ctx) -> Frame {
 
 /// The clock's two faces, in the order it names them across its top.
 const CLOCK_FACES: [(ClockFace, Text); 2] =
-    [(ClockFace::Stopwatch, tri("秒表", "碼錶", "Stopwatch")), (ClockFace::Timer, tri("计时", "計時", "Timer"))];
+    [(ClockFace::Stopwatch, texts::clock::STOPWATCH), (ClockFace::Timer, texts::clock::TIMER)];
 
 /// The pictures on the clock's keys, on both its faces. Neither face names
 /// them: what a key does is told by the picture, and which pictures are shown
@@ -1538,10 +1527,10 @@ fn timer_ruler(
 }
 
 /// The words under the dial before the watch has ever run.
-const CLOCK_HINT: Text = tri("点击启动秒表", "點擊啟動碼錶", "Tap to start the stopwatch");
+const CLOCK_HINT: Text = texts::clock::START_STOPWATCH;
 
 /// The words under the count before a length has been chosen on the ruler.
-const TIMER_HINT: Text = tri("滑动尺子以计时", "滑動尺子以計時", "Slide the ruler to set a time");
+const TIMER_HINT: Text = texts::clock::SET_TIMER;
 
 /// The dial: a disc the colour of a card, its own shadow under it, drawn by
 /// the page rather than laid on from a picture. On that disc sit the minute
@@ -2220,10 +2209,10 @@ pub fn clock(cx: &Ctx) -> Frame {
 
 /// The clock's settings, opened by the gear at the page's top right: the
 /// sound the timer's end makes, and whether the clock ticks.
-const CLOCK_SETTINGS_TITLE: Text = tri("设置", "設定", "Settings");
-const TIMER_SOUND_ROW: Text = tri("计时结束声音", "計時結束聲音", "Timer end sound");
-const CLOCK_TICKING_ROW: Text = tri("钟表运作音效", "鐘錶運作音效", "Clock ticking");
-const CLOCK_BACKGROUND_ROW: Text = tri("后台仍播放钟表运作声音", "背景仍播放鐘錶運作聲音", "Keep the ticking in the background");
+const CLOCK_SETTINGS_TITLE: Text = texts::page::SETTINGS;
+const TIMER_SOUND_ROW: Text = texts::clock::SOUND_ROW;
+const CLOCK_TICKING_ROW: Text = texts::clock::TICKING_ROW;
+const CLOCK_BACKGROUND_ROW: Text = texts::clock::BACKGROUND_ROW;
 
 /// The sounds a timer's end can make: every sound the ramdisk carries as a
 /// ring, by its key and the name the names file gives it in `l`, in the
@@ -2254,12 +2243,12 @@ fn timer_sound_name(s: &State, l: Lang) -> String {
 
 /// What the one sound a recovery starts with is called where the ramdisk
 /// names nothing.
-const TIMER_SOUND_DEFAULT: Text = tri("恋爱裁判", "戀愛裁判", "Love Trial");
+const TIMER_SOUND_DEFAULT: Text = texts::clock::TIMER_SOUND_DEFAULT;
 
 /// A sound's name in `l`, the key it is kept by where the names file has
 /// none.
 fn sound_name_of(l: Lang, name: &skyward_config::SoundName, key: &str) -> String {
-    let picked = if l == Lang::En { &name.en } else { &name.zh };
+    let picked = if l == Lang::Hans { &name.zh } else { &name.en };
     if picked.is_empty() { key.to_string() } else { picked.clone() }
 }
 
@@ -2602,7 +2591,7 @@ pub fn settings(cx: &Ctx) -> Frame {
     }
     y = widgets::section(&mut c, t, f, vibration.bottom, l.pick(texts::settings::GENERAL));
     let general = widgets::list(&mut c, t, f, y, &[
-        Row::new(l.among("音量键用作光标", "音量鍵用作游標", "Volume keys move the light")).icon(SLATE, Icon::More).trail(Trail::Switch(s.volume_keys)),
+        Row::new(l.pick(texts::settings::VOLUME_KEYS)).icon(SLATE, Icon::More).trail(Trail::Switch(s.volume_keys)),
         Row::new(l.pick(PERSONALIZATION)).icon(PURPLE, Icon::More),
         Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())),
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
@@ -4146,12 +4135,12 @@ pub fn backup_job(cx: &Ctx) -> Frame {
     Frame { back: job.outcome.is_some(), ..Frame::new(t, fit(c, t, y), out, title, top) }
 }
 
-const APPS_TITLE: Text = tri("应用", "應用", "Apps");
-const PLUGINS_TITLE: Text = tri("插件", "插件", "Plugins");
-const BROWSER_TITLE: Text = tri("浏览器", "瀏覽器", "Browser");
-const WEATHER_TITLE: Text = tri("天气", "天氣", "Weather");
-const PLUGINS_SOON: Text = tri("敬请期待", "敬請期待", "Coming soon");
-const APPS_SOON: Text = tri("应用还没做好", "應用還沒做好", "Apps aren't ready yet");
+const APPS_TITLE: Text = texts::desk::APPS;
+const PLUGINS_TITLE: Text = texts::desk::PLUGINS;
+const BROWSER_TITLE: Text = texts::desk::BROWSER;
+const WEATHER_TITLE: Text = texts::desk::WEATHER;
+const PLUGINS_SOON: Text = texts::desk::COMING_SOON;
+const APPS_SOON: Text = texts::desk::APPS_NOT_READY;
 
 /// Every app the desktop carries, in one list. The home page's apps row
 /// opens this page; a touch on a row opens the page that app's icon on the
@@ -5529,7 +5518,7 @@ fn file_key(path: &str) -> String {
 /// What the names file calls a wallpaper, or the file's own name where it
 /// says nothing.
 fn wallpaper_name_of(l: Lang, name: &skyward_config::WallpaperName, key: &str) -> String {
-    let picked = if l == Lang::En { &name.en } else { &name.zh };
+    let picked = if l == Lang::Hans { &name.zh } else { &name.en };
     if picked.is_empty() { key.to_string() } else { picked.clone() }
 }
 
@@ -5542,8 +5531,8 @@ fn sound_name(l: Lang, names: &skyward_config::SoundNames, kind: SoundKind, path
         SoundKind::Notf => names.notf.get(&file),
     };
     match named {
-        Some(n) if l == Lang::En => n.en.clone(),
-        Some(n) => n.zh.clone(),
+        Some(n) if l == Lang::Hans => n.zh.clone(),
+        Some(n) => n.en.clone(),
         None => file,
     }
 }
@@ -5681,7 +5670,7 @@ pub fn personalization(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::arrange::ENTRY)).icon(PURPLE, Icon::Layers),
     ]);
     out.push(Hit { rect: arrange.rows[0], action: Action::Open(Screen::HomeArrange) });
-    let y = widgets::section(&mut c, t, f, arrange.bottom, l.among("声音", "聲音", "Sound"));
+    let y = widgets::section(&mut c, t, f, arrange.bottom, l.pick(texts::personalization::SOUND));
     let ring = sound_name(l, &s.sound_names, SoundKind::Ring, skyward_config::ramdisk::RINGTONE);
     let notf = sound_name(l, &s.sound_names, SoundKind::Notf, skyward_config::ramdisk::NOTIFICATION);
     let sound = widgets::list(&mut c, t, f, y, &[
@@ -5697,7 +5686,7 @@ pub fn personalization(cx: &Ctx) -> Frame {
         Row::new(l.pick(LOCK_WALLPAPER)).icon(ORANGE, Icon::Lock).trail(Trail::Value(lock.as_str())),
     ]);
     out.extend(hits(&wallpapers.rows, &[Action::Open(Screen::Personal(PersonalPick::Desk)), Action::Open(Screen::Personal(PersonalPick::Lock))]));
-    let note = l.among("声音还不能播放，点开只能看到有哪些可选；壁纸点一下就能换。", "聲音還不能播放，點開只能看到有哪些可選；桌布點一下就能換。", "Sound cannot play yet — opening a row only shows what there is to choose from; a wallpaper changes with one tap.");
+    let note = l.pick(texts::personalization::SOUND_NOTE);
     let bottom = widgets::footnote(&mut c, t, f, wallpapers.bottom, note);
     Frame::new(t, fit(c, t, bottom), out, l.pick(PERSONALIZATION), top)
 }
@@ -5792,7 +5781,7 @@ pub fn font_license(cx: &Ctx) -> Frame {
         (copyright, f.info.copyright.clone().expect("MiSans names its copyright holder")),
     ]);
     let y = widgets::paragraph(&mut c, t, f, y + t.m.dp(4.0), l.pick(texts::fonts::MISANS));
-    let y = widgets::section(&mut c, t, f, y, l.among("品牌字标", "品牌字標", "Brand wordmark"));
+    let y = widgets::section(&mut c, t, f, y, l.pick(texts::font_license::BRAND));
     let brand_holders: Vec<&str> = BRAND_LICENSE.lines().take_while(|l| l.starts_with("Copyright")).collect();
     let y = widgets::info_card(&mut c, t, f, y, &[
         (typeface, f.brand_info.family.clone()),
@@ -5800,11 +5789,7 @@ pub fn font_license(cx: &Ctx) -> Frame {
         (copyright, brand_holders.join("\n")),
         (l.pick(texts::license::TERMS_TITLE), l.pick(texts::fonts::OFL).to_string()),
     ]);
-    let brand = l.among(
-        "关于页的字标使用 Lexend Deca 字体，依据 SIL 开源字体许可证 1.1 版免费使用。字体文件未经修改，仅随本镜像提供，不单独分发。\n\n许可证全文位于 /skyward/LexendDeca-OFL.txt，也可在 openfontlicense.org 查看。",
-        "關於頁的字標使用 Lexend Deca 字型，依據 SIL 開放字型授權條款 1.1 版免費使用。字型檔案未經修改，僅隨本映像檔提供，不單獨散布。\n\n授權條款全文位於 /skyward/LexendDeca-OFL.txt，也可在 openfontlicense.org 查看。",
-        "The About page's wordmark is set in Lexend Deca, used free of charge under the SIL Open Font License, version 1.1. The font file is unchanged, and comes with this image alone, never on its own.\n\nThe license in full is at /skyward/LexendDeca-OFL.txt, and on openfontlicense.org.",
-    );
+    let brand = l.pick(texts::font_license::NOTE);
     let y = widgets::paragraph(&mut c, t, f, y + t.m.dp(4.0), brand);
     let y = widgets::section(&mut c, t, f, y, l.pick(texts::fonts::TERMINAL_TEXT));
     let holders: Vec<&str> = MONO_LICENSE.lines().take_while(|l| l.starts_with("Copyright")).collect();

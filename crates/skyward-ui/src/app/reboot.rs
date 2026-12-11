@@ -1,6 +1,7 @@
 //! The reboot page and the fastboot page: where the phone leaves for, and
 //! how fastboot stands.
 
+use crate::texts;
 use super::*;
 
 /// Where the reboot page sends the device, in the order it lists them.
@@ -26,11 +27,11 @@ pub const TARGETS: [Target; 6] = [Target::System, Target::Recovery, Target::Fast
 /// left out — too much to set off with a thumb by accident. Suspend is
 /// listed last because it is the one entry that does not restart anything.
 pub const POWER_MENU: [(Target, Text); 5] = [
-    (Target::PowerOff, tri("关机", "關機", "Power off")),
-    (Target::System, tri("重启", "重啟", "Restart")),
-    (Target::Recovery, tri("重启到 Recovery", "重啟到 Recovery", "Restart to recovery")),
-    (Target::Bootloader, tri("重启到 Bootloader", "重啟到 Bootloader", "Restart to bootloader")),
-    (Target::Suspend, tri("挂起", "掛起", "Suspend")),
+    (Target::PowerOff, texts::power::OFF),
+    (Target::System, texts::power::RESTART),
+    (Target::Recovery, texts::power::TO_RECOVERY),
+    (Target::Bootloader, texts::power::TO_BOOTLOADER),
+    (Target::Suspend, texts::power::SUSPEND),
 ];
 
 /// Where the fastboot page goes, in the order it lists them: the volume

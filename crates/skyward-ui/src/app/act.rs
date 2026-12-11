@@ -1,5 +1,6 @@
 //! What a control does once it is tapped, typed on or swiped.
 
+use crate::texts;
 use super::*;
 
 impl App {
@@ -87,7 +88,7 @@ impl App {
             // ones, so the page says where it stands rather than swallowing
             // the touch.
             Action::EndTask(_) => {
-                let said = self.state.lang.among("还不能结束应用", "還不能結束應用", "Apps cannot be ended yet");
+                let said = self.state.lang.pick(texts::tasks::CANNOT_END);
                 self.say(said, now);
             }
             Action::StoreFace(face) => {
