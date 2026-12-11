@@ -183,31 +183,6 @@ fn normal_max(max: u32) -> Result<u32> {
     Ok((f64::from(max) * f64::from(normal) / f64::from(full)).round() as u32)
 }
 
-/// Stop the system where it stands, leaving what it can behind for the parent
-/// that will report on it.
-///
-/// The pages have no way to say this themselves: what is wanted is not a page
-/// but the absence of the system, and the panel that can still be drawn on
-/// after it is gone belongs to the process that started it. So: the word for
-/// the app into the note, a line into the kernel log, and out — with the code
-/// the parent reads.
-fn stop(code: i32, reason: Option<&str>) -> Result<()> {
-    if let Some(tag) = reason {
-        let path = crate::supervise::note();
-        // A note that cannot be written costs the reason line, not the stop:
-        // the code still reaches the panel, and the app's name is the part
-        // that goes missing.
-        if let Err(e) = fs::write(&path, tag) {
-            let _ = skyward_sys::kmsg(&format!("the stop note at {} was not written: {e:#}", path.display()));
-        }
-    }
-    // The log line is worth having and not worth the code: a stop whose code
-    // came back as 1 because a log could not be written would be a panel
-    // saying something the system never said.
-    let _ = skyward_sys::kmsg(&format!("the system stops here, code {code}"));
-    std::process::exit(code)
-}
-
 /// Leave recovery for the chosen target.
 ///
 /// The system does not carry out its own power operation. Writing
@@ -240,18 +215,22 @@ fn power(target: Target) -> Result<()> {
     // Keeping the log is best effort: a log that cannot be kept is no reason
     // to stay in recovery, and no reason to fail the note either.
     skyward_sys::leave::keep_logs();
-    match skyward_sys::leave::ask(power) {
+    // The note, the pipe, and then the kept log taken back so the note has
+    // room to be written again: the log is what filled the folder in the first
+    // place, and taking it back costs the log rather than the pages.
+    match skyward_sys::leave::ask_with_room(power) {
         Ok(()) => {
             let _ = skyward_sys::kmsg(&format!("the system leaves for {}; code 0", skyward_sys::leave::name(power)));
             std::process::exit(0)
         }
-        // Neither the folder nor the pipe took the word, which is what a
-        // memory filesystem that filled up or went read-only looks like. The
-        // service is still the one program allowed to take the phone down, so
-        // this process becomes it — the same hand-over a shell asks for with
-        // `skyward reboot <target>`, and one that needs no file at all. The
-        // pages go with the exec, which is why this is the last resort: the
-        // alternative is a phone with no way to leave but the power key.
+        // Neither the folder nor the pipe took the word, with the log gone or
+        // with nothing to take, which is what a memory filesystem that went
+        // read-only looks like. The service is still the one program allowed to
+        // take the phone down, so this process becomes it — the same hand-over
+        // a shell asks for with `skyward reboot <target>`, and one that needs no
+        // file at all. The pages go with the exec, which is why this is the last
+        // resort: the alternative is a phone with no way to leave but the power
+        // key.
         Err(e) => {
             let _ = skyward_sys::kmsg(&format!(
                 "the word to leave for {} could not be said: {e:#}; handing the power operation to the service",
@@ -1289,7 +1268,7 @@ struct Pages<'a> {
     blanked: bool,
     /// Whether the parent has been told that a frame reached the panel. Said
     /// once, on the first frame: it is what tells "it never started" from "it
-    /// stopped while running" when this process is gone.
+    /// crashed while running" when this process is gone.
     said_up: bool,
     /// When the parent was last told that the loop is still turning. A loop
     /// that stops turning is a system that is not there, and silence is the
@@ -2766,12 +2745,6 @@ impl Pages<'_> {
                 self.leave_to(target, now);
             }
             Effect::Dismiss => self.done_with_request()?,
-            // The system stops because it was asked for something it has not
-            // got: an app on the desktop that is not built. The parent that
-            // started this process is the only thing left that can say so, so
-            // the word for the app goes into a note first — an exit code
-            // cannot carry a name — and then this process ends.
-            Effect::Stop { code, reason } => stop(code, reason)?,
             Effect::FactoryReset => self.reset_asked(now)?,
             Effect::Wipe(chosen) => self.wipe(chosen, now)?,
             Effect::Install => self.installer.as_ref().context("no installer holds an update")?.install(),

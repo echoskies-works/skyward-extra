@@ -790,14 +790,14 @@ fn main() -> Result<()> {
     // preview.
     let startup: [(&str, AsmodayView); 5] = [
         ("01-menu", AsmodayView::List { sel: 0 }),
-        ("02-confirm-reset", AsmodayView::Confirm { action: AsmodayAction::Reset, yes: false }),
+        ("02-confirm-power-off", AsmodayView::Confirm { action: AsmodayAction::PowerOff, yes: false }),
         // What a system that fell over leaves: no reason, because a phone
         // that fell over has nothing to say.
         ("03-failed", AsmodayView::Failure { crash: AsmodayCrash::Startup, code: 139, reason: None }),
         ("04-crashed", AsmodayView::Failure { crash: AsmodayCrash::Runtime, code: 139, reason: None }),
-        // And one that stopped on purpose: 67 is the code for an app on the
-        // desktop that is not built, and the line under it says which.
-        ("05-stopped", AsmodayView::Failure { crash: AsmodayCrash::Runtime, code: 67, reason: Some(AsmodayReason::Music) }),
+        // And one that stopped on purpose: 131 is SIGQUIT, what `skyward
+        // crash` asks for, and the line under it says the person asked.
+        ("05-stopped", AsmodayView::Failure { crash: AsmodayCrash::Runtime, code: 131, reason: Some(AsmodayReason::Manual) }),
     ];
     let outside = out.join("startup");
     std::fs::create_dir_all(&outside)?;
@@ -1046,7 +1046,7 @@ fn main() -> Result<()> {
     let adding = |app: &mut App, name: &str, security: Security, field: Field, choosing: bool| {
         app.state.adding = Some(Adding { name: name.into(), security, field, choosing });
     };
-    let pages: [PageShot; 202] = [
+    let pages: [PageShot; 206] = [
         ("11-install-light-locked", Screen::Install, false, &|app| {
             app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         }),
@@ -1197,6 +1197,10 @@ fn main() -> Result<()> {
         ("49-apps-dark", Screen::Apps, true, &|_| {}),
         ("49-plugins-light", Screen::Plugins, false, &|_| {}),
         ("49-plugins-dark", Screen::Plugins, true, &|_| {}),
+        ("49-browser-light", Screen::Browser, false, &|_| {}),
+        ("49-browser-dark", Screen::Browser, true, &|_| {}),
+        ("49-weather-light", Screen::Weather, false, &|_| {}),
+        ("49-weather-dark", Screen::Weather, true, &|_| {}),
         ("49-arrange-light", Screen::HomeArrange, false, &|_| {}),
         ("49-arrange-dark", Screen::HomeArrange, true, &|_| {}),
         // A group standing empty: WLAN and 双系统 taken off the page, so the
@@ -1787,16 +1791,17 @@ fn main() -> Result<()> {
             0
         }),
         // The power menu over the desktop, brought up the way the panel
-        // brings it: power and volume up together, then the common card
-        // rising over a softened page. Four whole rows, not the old five.
+        // brings it: power and volume up together, then the page chilled
+        // out of focus under a column of three round keys. No title, and no
+        // fourth key: a tap anywhere else puts it away.
         ("00-07-power-menu-light", Screen::Desktop, false, &|app, _| {
             let _ = app.key(Key::Power, 1000);
             let _ = app.key(Key::VolumeUp, 1100);
             1400
         }),
         // The same menu with the volume keys turned to the light, moved down
-        // to 挂起: the first press puts the ring on the first row, the two
-        // after move it on. A menu just come up has no row ringed at all —
+        // to 挂起: the first press puts the ring on the first key, the two
+        // after move it on. A menu just come up has no key ringed at all —
         // that is the light above.
         ("00-07-power-menu-dark", Screen::Desktop, true, &|app, _| {
             app.state.volume_keys = true;

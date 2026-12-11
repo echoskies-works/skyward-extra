@@ -260,13 +260,12 @@ pub fn run() -> Result<Choice> {
                 Step::Done(Action::Continue) => return Ok(Choice::System),
                 Step::Done(Action::PowerOff) => return Ok(Choice::PowerOff),
                 Step::Done(Action::Fastboot) => return Ok(Choice::Fastboot),
-                Step::Done(Action::Reset) => {
-                    // Erasing means driving the same code the UI's factory
-                    // reset drives, which reports every step to a screen and
-                    // expects somewhere to put a progress bar. This menu has
-                    // no room for one, so saying "not yet" where the user can
-                    // read it beats a line that looks like it worked.
-                    panel.say(lang.pick(["RESET IS NOT WIRED UP YET", "重置还没有接上"]))?;
+                Step::Done(Action::ClearSuspend) => {
+                    // Forgetting a suspended state is the shell's own job —
+                    // the fold that holds it is not this panel's — so the
+                    // word goes up rather than a line that looks like it
+                    // worked.
+                    panel.say(lang.pick(["CLEARING A SUSPENSION IS NOT WIRED UP YET", "清除挂起状态还没有接上"]))?;
                     panel.present(menu.view(), lang)?;
                 }
                 Step::Done(Action::Troubleshoot) => {
@@ -342,9 +341,9 @@ mod tests {
         let (w, h) = (1080u32, 1920u32);
         let views = [
             menu::View::List { sel: 0 },
-            menu::View::Confirm { action: Action::Reset, yes: false },
+            menu::View::Confirm { action: Action::PowerOff, yes: false },
             menu::View::Failure { crash: Crash::Startup, code: 139, reason: None },
-            menu::View::Failure { crash: Crash::Runtime, code: 139, reason: Some(Reason::Music) },
+            menu::View::Failure { crash: Crash::Runtime, code: 131, reason: Some(Reason::Manual) },
         ];
         for lang in BOTH {
             for view in views {

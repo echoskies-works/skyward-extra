@@ -81,6 +81,40 @@ pub fn ask(power: Power) -> std::io::Result<()> {
     }
 }
 
+/// Say the word with everything the folder can spare, and ask again where the
+/// first way failed.
+///
+/// The log the system kept for the panel is the largest thing in the folder —
+/// up to half a megabyte — and it is written just before the word is, so a
+/// folder that filled up is the likeliest reason the word was refused. Taking
+/// it back costs the log and keeps the pages: the caller's next step is an
+/// exec, and an exec takes both.
+///
+/// Nothing here writes anything that was not already written and then taken
+/// back: a folder with the log gone and no room for a two-word note is a
+/// folder that will not take one at all.
+pub fn ask_with_room(power: Power) -> std::io::Result<()> {
+    match ask(power) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            if !make_room() {
+                return Err(e);
+            }
+            ask(power)
+        }
+    }
+}
+
+/// Take the kept log back, so the note has the folder to itself. True when
+/// something was taken, which is when a second word is worth asking for.
+pub fn make_room() -> bool {
+    make_room_in(&Path::new(RUN).join(LOGS))
+}
+
+fn make_room_in(logs: &Path) -> bool {
+    std::fs::remove_file(logs.join("recovery.log")).is_ok()
+}
+
 /// Take the pipe the parent handed over, if there is one, as the system comes
 /// up: the descriptor is marked close-on-exec once, here, so that no program
 /// the system starts afterwards inherits a writer it has no use for. A pipe
@@ -250,5 +284,27 @@ mod tests {
 
         unsafe { libc::close(ends[0]) };
         unsafe { libc::close(ends[1]) };
+    }
+
+    /// The kept log is the first thing to go when the folder will not take the
+    /// word: it is written just before the word is, and it is the largest
+    /// thing there. Taking it back is offered only where there was something
+    /// to take — a folder that never had a log was not filled by it.
+    #[test]
+    fn making_room_takes_the_kept_log_and_reports_whether_it_did() {
+        let dir = scratch("room");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        assert!(!make_room_in(&dir), "nothing to take, so nothing is claimed");
+
+        std::fs::write(dir.join("recovery.log"), b"a kept log").unwrap();
+        std::fs::write(dir.join("notes.txt"), b"not a log").unwrap();
+        assert!(make_room_in(&dir), "the log was there and was taken");
+        assert!(!dir.join("recovery.log").exists(), "and is gone");
+        assert!(dir.join("notes.txt").exists(), "nothing else is touched");
+        assert!(!make_room_in(&dir), "and a second ask has nothing left to offer");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

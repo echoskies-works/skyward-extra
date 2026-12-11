@@ -95,15 +95,13 @@ enum Cmd {
     /// screen can be seen on purpose. The stop note names the reason the
     /// panel prints, and a line in the panic file says in the log that the
     /// stop was asked for rather than suffered.
+    ///
+    /// One signal and no argument: SIGQUIT, printed by the panel as 131. It
+    /// is the signal whose name *is* the request — a person asking the system
+    /// to quit — so the number and the reason line agree. Other numbers are
+    /// reached by other means, and none of them can be asked for politely.
     #[cfg(target_os = "android")]
     Crash {
-        /// Which signal to die of: `quit` (131, the default — the signal whose
-        /// name is the request), `abrt` (134, what a panic of this system
-        /// leaves), `segv` (139, what a bad pointer leaves), or `kill` (137,
-        /// which the watcher's own stop leaves too, so the two read the same
-        /// on the panel).
-        #[arg(default_value = "quit")]
-        signal: String,
         /// Say which process would be stopped and what it is doing, and stop
         /// nothing.
         #[arg(long)]
@@ -297,7 +295,7 @@ fn main() -> Result<()> {
             hand_to_service(p)
         }
         #[cfg(target_os = "android")]
-        Cmd::Crash { signal, dry_run } => crash::run(&signal, dry_run),
+        Cmd::Crash { dry_run } => crash::run(dry_run),
         Cmd::Bcb => {
             let b = bcb::read(&bcb::misc())?;
             println!("command = {:?}", b.command);
@@ -920,14 +918,21 @@ fn recovery() -> Result<()> {
         // on, so the kernel log takes the word and the code says the rest.
         if request.work == bcb::Work::Exit {
             let target = if request.shutdown_after { Power::Off } else { Power::System };
-            if let Err(e) = skyward_sys::leave::ask(target) {
-                let _ = skyward_sys::kmsg(&format!(
-                    "the word to leave for {} could not be said: {e:#}",
-                    skyward_sys::leave::name(target)
-                ));
-                return Err(e.into());
-            }
-            std::process::exit(0)
+            // The same ways out the pages have, down to the last one: the note,
+            // the pipe, the log taken back for room, and then becoming the
+            // service, which needs no file at all. A command that could only
+            // end in a failure screen would leave the phone's one way out
+            // needing a person to hold it.
+            match skyward_sys::leave::ask_with_room(target) {
+                Ok(()) => std::process::exit(0),
+                Err(e) => {
+                    let _ = skyward_sys::kmsg(&format!(
+                        "the word to leave for {} could not be said: {e:#}; handing the power operation to the service",
+                        skyward_sys::leave::name(target)
+                    ));
+                    hand_to_service(target)
+                }
+            }?
         }
         // An update the system asked for starts counting its starts in misc,
         // as Android's own recovery counts them, so that one a restart cuts

@@ -19,12 +19,12 @@
 //!   the difference between a crash that was asked for and one that was
 //!   suffered, which is the whole reason the command exists.
 //!
-//! The signal supplies the part a note cannot: a number on the screen. The
-//! default, `quit`, is the signal whose name *is* the request — a person
-//! asking the system to stop — so the number and the reason line agree.
-//! `abrt` is what a panic of this system leaves, since the build turns every
-//! panic into one; the other two are here to see the other numbers on the
-//! same panel.
+//! The signal supplies the part a note cannot: a number on the screen. There
+//! is one, and no way to ask for another. SIGQUIT is the signal whose name
+//! *is* the request — a person asking the system to stop — so the number and
+//! the reason line agree. The other numbers a stop can wear belong to faults,
+//! and a fault that could be ordered from a shell would be a panel saying
+//! something that did not happen.
 //!
 //! Nothing in the watcher knows this command exists. It kills a process and
 //! writes two files in the folder the watcher already reads, and everything
@@ -36,7 +36,7 @@
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
 #[cfg(target_os = "android")]
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
 #[cfg(target_os = "android")]
 use std::fs;
 
@@ -60,67 +60,19 @@ pub(crate) const MANUAL: &str = "manual";
 /// no file: the stop came from a shell, not from a line of code.
 const ASKED: &str = "skyward-crash";
 
-/// The POSIX signal numbers, written out rather than taken from `libc`, which
-/// does not carry every name on every host. The watcher's `verdict` writes the
-/// same ones for the same reason, and both are pinned by a test.
+/// The one signal this command asks for, written out rather than taken from
+/// `libc`, which does not carry every name on every host. The watcher's
+/// `verdict` writes the same number for the same reason, and both are pinned
+/// by a test.
 const SIGQUIT: libc::c_int = 3;
-const SIGABRT: libc::c_int = 6;
-const SIGKILL: libc::c_int = 9;
-const SIGSEGV: libc::c_int = 11;
 
-/// The signals a person may ask for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Signal {
-    /// The default, and the one that says what is happening: SIGQUIT is the
-    /// signal a person sends to ask a process to quit. 131 is a number the
-    /// panel prints because 3 is not one of the three `Asked` signals.
-    Quit,
-    /// What a panic of this system leaves: `panic = "abort"` turns every
-    /// panic into one of these, so this is the number a real crash carries.
-    Abrt,
-    /// What a bad pointer leaves.
-    Segv,
-    /// What the watcher's own stop leaves when it gives up on a system. The
-    /// two cannot be told apart on the panel — both say 137 — so this one is
-    /// for seeing that screen and for nothing else.
-    Kill,
-}
+/// The number the panel prints: a signal death is reported the way a shell
+/// reports it, 128 above the signal.
+const CODE: i32 = 128 + SIGQUIT;
 
-impl Signal {
-    pub(crate) fn parse(word: &str) -> Option<Signal> {
-        match word {
-            "quit" => Some(Signal::Quit),
-            "abrt" => Some(Signal::Abrt),
-            "segv" => Some(Signal::Segv),
-            "kill" => Some(Signal::Kill),
-            _ => None,
-        }
-    }
-
-    fn number(self) -> libc::c_int {
-        match self {
-            Signal::Quit => SIGQUIT,
-            Signal::Abrt => SIGABRT,
-            Signal::Segv => SIGSEGV,
-            Signal::Kill => SIGKILL,
-        }
-    }
-
-    /// The number the panel prints: a signal death is reported the way a
-    /// shell reports it, 128 above the signal.
-    fn code(self) -> i32 {
-        128 + self.number()
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Signal::Quit => "quit",
-            Signal::Abrt => "abrt",
-            Signal::Segv => "segv",
-            Signal::Kill => "kill",
-        }
-    }
-}
+/// What the command calls the signal, in the line it prints and the line the
+/// kernel log keeps.
+const NAME: &str = "quit";
 
 /// What one `/proc` entry says about a process, as far as this command cares.
 #[derive(Clone, Debug, Default)]
@@ -262,9 +214,7 @@ fn age_of(pid: i32) -> Option<u64> {
 
 /// Stop the system the watcher is running, and say what was done.
 #[cfg(target_os = "android")]
-pub(crate) fn run(signal: &str, dry: bool) -> Result<()> {
-    let signal = Signal::parse(signal)
-        .ok_or_else(|| anyhow!("unknown signal {signal:?}; use quit, abrt, segv or kill"))?;
+pub(crate) fn run(dry: bool) -> Result<()> {
     let pid = find()?;
     let doing = doing(pid);
     if dry {
@@ -272,7 +222,7 @@ pub(crate) fn run(signal: &str, dry: bool) -> Result<()> {
         println!("nothing was stopped: this was a dry run");
         return Ok(());
     }
-    println!("stopping pid {pid} ({doing}) with {} ({})", signal.name(), signal.code());
+    println!("stopping pid {pid} ({doing}) with {NAME} ({CODE})");
 
     // Written before the signal, because after it nothing here runs. The note
     // is the line the panel prints; the report is the line the kernel log
@@ -284,15 +234,13 @@ pub(crate) fn run(signal: &str, dry: bool) -> Result<()> {
     let asked = format!("{ASKED}:0:0: the crash was asked for at a shell, not suffered");
     let _ = fs::write(&report, &asked);
     let _ = skyward_sys::kmsg(&format!(
-        "skyward crash: pid {pid}, {doing}; {} ({}) asked for",
-        signal.name(),
-        signal.code()
+        "skyward crash: pid {pid}, {doing}; {NAME} ({CODE}) asked for"
     ));
     println!("the failure screen is what comes next");
 
     // SAFETY: `kill` takes a number and a signal and touches no memory of
     // this process.
-    let rc = unsafe { libc::kill(pid, signal.number()) };
+    let rc = unsafe { libc::kill(pid, SIGQUIT) };
     if rc != 0 {
         // The note was written before the signal. A signal that could not be
         // sent must not leave it behind: the panel would report this request
@@ -310,18 +258,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_signal_is_named_and_numbered_the_way_the_panel_prints_it() {
-        // The numbers are what a person reads on the failure screen, and 134
-        // is the one the panel shows for a panic nobody asked for. A change
-        // here would be a screen that lies about how the system died.
-        assert_eq!(Signal::parse("quit").map(Signal::code), Some(131));
-        assert_eq!(Signal::parse("abrt").map(Signal::code), Some(134));
-        assert_eq!(Signal::parse("segv").map(Signal::code), Some(139));
-        assert_eq!(Signal::parse("kill").map(Signal::code), Some(137));
-        assert_eq!(Signal::parse("quit").map(Signal::name), Some("quit"));
-        assert_eq!(Signal::parse("abrt").map(Signal::name), Some("abrt"));
-        assert_eq!(Signal::parse("sigterm"), None);
-        assert_eq!(Signal::parse(""), None);
+    fn the_one_signal_is_named_and_numbered_the_way_the_panel_prints_it() {
+        // 131 is what a person reads on the failure screen after `skyward
+        // crash`: a signal death is 128 above SIGQUIT, and the panel prints
+        // that number as it is. A change here would be a screen that lies
+        // about how the system died.
+        assert_eq!(SIGQUIT, 3);
+        assert_eq!(CODE, 131);
+        assert_eq!(NAME, "quit");
     }
 
     #[test]

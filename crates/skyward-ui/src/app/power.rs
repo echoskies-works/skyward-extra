@@ -2,6 +2,7 @@
 //! screen a cable going in brings up.
 
 use super::*;
+use crate::icons::Icon;
 
 /// The power menu as it shows: the entry the volume keys are on, once they
 /// have been pressed, and when it came up, for the soft ground and the card
@@ -17,15 +18,14 @@ pub(super) struct PowerMenu {
     pub(super) since: u64,
 }
 
-/// The four ways out of the power menu, in the order shown: the three that
-/// ask for a word first, and cancel, which only puts the menu away. The
-/// restart card holds recovery and bootloader as its own whole-row keys.
+/// The three ways out of the power menu, in the order shown: each asks for a
+/// word before it does anything. Putting the menu away is not one of them —
+/// a tap anywhere but the three keys does that, and so does the back key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PowerChoice {
     PowerOff,
     Restart,
     Suspend,
-    Cancel,
 }
 
 /// Leaving from the power menu's own confirmations: the card falls back as
@@ -53,20 +53,48 @@ pub(super) fn black_level(ms: u64, span: u64) -> f32 {
     dialog::DIM * (1.0 - dialog::eased(ms, span))
 }
 
-const POWER_TITLE: Text = tri("电源选项", "電源選項", "Power options");
-const POWER_CHOICES: [(PowerChoice, Text); 4] = [
+const POWER_CHOICES: [(PowerChoice, Text); 3] = [
     (PowerChoice::PowerOff, tri("关机", "關機", "Power off")),
     (PowerChoice::Restart, tri("重新启动", "重新啟動", "Restart")),
     (PowerChoice::Suspend, tri("挂起", "掛起", "Suspend")),
-    (PowerChoice::Cancel, tri("取消", "取消", "Cancel")),
 ];
 
-/// The menu's keys as a sheet's rows: a whole row for each of the four.
-fn power_rows() -> dialog::SheetRows {
-    POWER_CHOICES
-        .iter()
-        .map(|(choice, name)| vec![(*name, Action::PowerMenuChoice(*choice))])
-        .collect()
+/// The glyph on each key, in the order above: the power sign, a ring running
+/// back round to where it started, and a moon.
+const POWER_GLYPHS: [Icon; 3] = [Icon::Power, Icon::Replay, Icon::Moon];
+
+/// The radius of one round key, and how far apart their centres stand. A
+/// thumb's width across, as the player's play key is, because the keys are
+/// made of that key's material rather than of a list's rows.
+const DISC_R_DP: f32 = 32.0;
+const DISC_STEP_DP: f32 = 124.0;
+
+/// Where the `index`-th key stands: a column down the middle of the screen,
+/// the middle key on the middle line.
+fn disc_at(m: &crate::theme::Metrics, index: usize) -> (f32, f32) {
+    (m.w as f32 / 2.0, m.h as f32 / 2.0 + (index as f32 - 1.0) * m.dp(DISC_STEP_DP))
+}
+
+/// The fade as the panel takes it: an animation's `0..1` as a colour's `0..255`.
+fn alpha_of(along: f32) -> u8 {
+    (along.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+/// The key a touch landed on, or none, which puts the menu away.
+///
+/// The word under a key is part of it: a thumb that lands on the word means
+/// the key it names, as it does on an icon on the desktop. Everything else is
+/// the way out — the ground the menu stands on has nothing else to be.
+fn disc_hit(t: &Theme, x: f32, y: f32) -> Option<usize> {
+    let m = &t.m;
+    let r = m.dp(DISC_R_DP);
+    let across = r + m.dp(10.0);
+    POWER_CHOICES.iter().enumerate().find_map(|(i, _)| {
+        let (cx, cy) = disc_at(m, i);
+        let top = cy - r - m.dp(10.0);
+        let foot = cy + r + m.dp(34.0);
+        ((x - cx).abs() <= across && (top..=foot).contains(&y)).then_some(i)
+    })
 }
 
 /// The words of the sheet a choice opens, and the keys on it. Power off and
@@ -99,7 +127,6 @@ pub(super) fn power_confirm(
             lang.among("挂起后，Skyward-Extra当前状态将保留，随后您可以启动至其他操作系统，只要不关机再启动回Skyward-Extra，就会恢复挂起之前的状态。", "掛起後，Skyward-Extra當前狀態將保留，隨後您可以啟動至其他操作系統，只要不關機再啟動回Skyward-Extra，就會恢復掛起之前的狀態。", "Once suspended, Skyward-Extra keeps its current state. Start another system, then return to Skyward-Extra without powering off and the state before suspending is restored.").to_string(),
             vec![vec![(ok, Action::SheetCancel), (cancel, Action::SheetCancel)]],
         ),
-        PowerChoice::Cancel => unreachable!("cancel never opens a sheet"),
     }
 }
 
@@ -323,26 +350,22 @@ impl App {
         }
     }
 
-    /// A finger on the power menu: a tap on an entry takes it, a tap beside the
-    /// card puts the menu away and does nothing else. The card is the common
-    /// sheet's; a finger landing while it rises finds the keys where they were.
-    pub(super) fn power_menu_touch(&mut self, ev: Touch, f: &Fonts, now: u64) -> Vec<Effect> {
+    /// A finger on the power menu: a tap on a key takes it, and a tap on
+    /// anything else puts the menu away without asking anything. The keys'
+    /// places are fixed, so a finger landing while the menu comes up finds
+    /// them where they are going.
+    pub(super) fn power_menu_touch(&mut self, ev: Touch, _f: &Fonts, now: u64) -> Vec<Effect> {
         let Touch::Down(x, y) = ev else {
             return Vec::new();
         };
         let t = self.theme();
-        let shown = self
-            .power_menu
-            .as_ref()
-            .map_or(0.0, |m| dialog::shown_sheet(m.since, None, now));
-        let rows = power_rows();
-        if let Some(action) = dialog::sheet_hit(&t, f, &rows, "", shown, x, y) {
-            return self.act(action, now);
+        match disc_hit(&t, x, y) {
+            Some(i) => self.act(Action::PowerMenuChoice(POWER_CHOICES[i].0), now),
+            None => {
+                self.hide_power_menu();
+                Vec::new()
+            }
         }
-        if dialog::sheet_miss(&t, f, &rows, "", shown, x, y) {
-            self.hide_power_menu();
-        }
-        Vec::new()
     }
 
     /// The keys while the power menu shows: the volume keys move the light
@@ -388,10 +411,13 @@ impl App {
         }
     }
 
-    /// The power menu over the page: the same card the sheets use, but the page
-    /// under it is softened, not darkened — the one thing that tells this menu
-    /// from the confirmations it opens. The soft copy is made once and laid over
-    /// the page a little more each frame as the card rises from the foot.
+    /// The power menu over the page: the page chilled out of focus and a
+    /// column of three round keys on it, each with its word under it. The keys
+    /// are the system's own round controls — the same disc the player's play
+    /// key and the clock's keys are made of — so the menu is the desktop's
+    /// icon language rather than a card of rows. There is no title: three keys
+    /// in a column say what the menu is, and a word for the menu would be a
+    /// line above nothing.
     pub(super) fn compose_power_menu(&mut self, out: &mut Canvas, f: &Fonts, now: u64) {
         let Some(menu) = self.power_menu.as_ref() else {
             return;
@@ -408,7 +434,7 @@ impl App {
             return;
         }
         // Blurred once into a copy kept while the menu stands, then laid back
-        // over the page as the card comes up: softened ground, not a dark one.
+        // over the page as the keys come up: softened ground, not a dark one.
         if self.power_blur.is_none() {
             self.power_blur = Some(super::lock::soft_ground(out, m.w, m.h));
         }
@@ -418,10 +444,22 @@ impl App {
             // stretch its left upper quarter over the screen.
             out.lay(blur, 0, 0, along);
         }
-        let rows = power_rows();
-        let geom = dialog::sheet_geom(&t, f, "", &rows);
-        let off = dialog::sheet_off(&t, along);
-        dialog::paint_sheet(out, &t, f, lang, POWER_TITLE, &rows, &geom, off, chosen);
+        let ink = |c: Rgba| c.with_alpha(alpha_of(along));
+        let r = m.dp(DISC_R_DP);
+        for (i, (_, name)) in POWER_CHOICES.iter().enumerate() {
+            let (cx, cy) = disc_at(m, i);
+            let (art, ox, oy) = widgets::chip_at(&t, cx, cy, r);
+            out.lay(&art, ox, oy, along);
+            icons::glyph(out, POWER_GLYPHS[i], cx, cy, r * 0.82, ink(t.pal.chevron));
+            out.text_center(&f.label, lang.pick(*name), cx, cy + r + m.dp(22.0), m.dp(13.5), ink(t.pal.text));
+        }
+        // The light the volume keys put on a key: the ring a sheet puts round
+        // its own key — the same width, the same accent — drawn just outside
+        // the disc so the glyph is never covered.
+        if let Some(i) = chosen {
+            let (cx, cy) = disc_at(m, i);
+            out.stroke_circle(cx, cy, r + m.dp(4.0), m.dp(2.0), ink(t.pal.accent));
+        }
     }
 }
 
@@ -452,24 +490,31 @@ mod tests {
         (rect.x + rect.w / 2.0, rect.y + off + rect.h / 2.0)
     }
 
-    /// The power menu is four whole-row keys: the three that change the
-    /// phone's state and cancel. Its card is a sheet's, but its ground is
-    /// softened, which is what tells it from the confirmations to come.
+    /// Where the `index`-th round key of the menu stands, once it is up.
+    fn menu_key_at(app: &App, index: usize) -> (f32, f32) {
+        disc_at(&app.theme().m, index)
+    }
+
+    /// The power menu is three round keys down a column: the three that change
+    /// the phone's state, each with its word under it. Its ground is the page's
+    /// own blurred copy, which is what tells it from the confirmations to come.
     #[test]
-    fn the_power_menu_lists_four_ways_out() {
-        let (f, i) = (fonts(), info());
+    fn the_power_menu_stands_three_keys_down_the_middle() {
+        let (f, _i) = (fonts(), info());
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.show_power_menu(0);
-        let rows = power_rows();
-        assert_eq!(rows.len(), 4, "four rows");
-        assert!(rows.iter().all(|r| r.len() == 1), "each a whole row");
-        assert_eq!(
-            rows[3][0].1,
-            Action::PowerMenuChoice(PowerChoice::Cancel),
-            "cancel is last"
-        );
+        assert_eq!(POWER_CHOICES.len(), 3, "three keys, and no fourth for cancel");
+        assert_eq!(POWER_GLYPHS.len(), POWER_CHOICES.len(), "a glyph for each");
+        // They stand on one line down the screen, the middle one in the middle.
+        let m = app.theme().m;
+        for (i, _) in POWER_CHOICES.iter().enumerate() {
+            let (cx, cy) = menu_key_at(&app, i);
+            assert!((cx - m.w as f32 / 2.0).abs() < 0.5, "{i}: on the middle line");
+            let want = m.h as f32 / 2.0 + (i as f32 - 1.0) * m.dp(DISC_STEP_DP);
+            assert!((cy - want).abs() < 0.5, "{i}: its place down the column");
+        }
         // A finger on a key hands its choice to act, which opens the card.
-        let (x, y) = sheet_key_at(&app, &f, &rows, "", 0);
+        let (x, y) = menu_key_at(&app, 0);
         assert!(
             app.touch(Touch::Down(x, y), &f, dialog::RISE_MS).is_empty(),
             "power off asks first"
@@ -478,25 +523,23 @@ mod tests {
         let sheet = app.sheet.as_ref().unwrap();
         assert_eq!(sheet.title, tri("关机", "關機", "Power off"));
         assert_eq!(sheet.body, "您的手机将会关机。");
-        let _ = i;
     }
 
-    /// Picking cancel from the menu puts it away and asks nothing: the page
-    /// under it carries on, and no sheet is left over.
+    /// A tap anywhere but the three keys puts the menu away and asks nothing:
+    /// the page under it carries on, and no sheet is left over.
     #[test]
-    fn cancelling_the_menu_just_lets_the_page_go_on() {
-        let (f, i) = (fonts(), info());
+    fn a_tap_beside_the_keys_just_lets_the_page_go_on() {
+        let (f, _i) = (fonts(), info());
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.show_power_menu(0);
-        let rows = power_rows();
-        let (x, y) = sheet_key_at(&app, &f, &rows, "", 3);
+        // The corner of the screen: no key reaches there.
+        let (x, y) = (4.0, 4.0);
         assert!(app.touch(Touch::Down(x, y), &f, dialog::RISE_MS).is_empty());
         assert!(
             app.power_menu.is_none() && app.sheet.is_none(),
             "nothing stands over the page now"
         );
         assert_eq!(app.screen(), Screen::Home, "and the page is where it was");
-        let _ = i;
     }
 
     /// The card rises a frame at a time and the panel is told to draw each
@@ -532,8 +575,7 @@ mod tests {
         let (f, _) = (fonts(), info());
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.show_power_menu(0);
-        let rows = power_rows();
-        let (x, y) = sheet_key_at(&app, &f, &rows, "", 0);
+        let (x, y) = menu_key_at(&app, 0);
         app.touch(Touch::Down(x, y), &f, dialog::RISE_MS);
         let body = app.sheet.as_ref().unwrap().body.clone();
         let rows = app.sheet.as_ref().unwrap().rows.clone();
@@ -559,8 +601,7 @@ mod tests {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.show_power_menu(0);
-        let rows = power_rows();
-        let (x, y) = sheet_key_at(&app, &f, &rows, "", 0);
+        let (x, y) = menu_key_at(&app, 0);
         app.touch(Touch::Down(x, y), &f, dialog::RISE_MS); // open the power-off confirmation
 
         let sheet = app.sheet.as_ref().unwrap();
@@ -586,8 +627,7 @@ mod tests {
 
         // Open it again and this time confirm.
         app.show_power_menu(dialog::RISE_MS * 3);
-        let rows = power_rows();
-        let (x, y) = sheet_key_at(&app, &f, &rows, "", 0);
+        let (x, y) = menu_key_at(&app, 0);
         app.touch(Touch::Down(x, y), &f, dialog::RISE_MS * 4);
         let sheet = app.sheet.as_ref().unwrap();
         let rows = sheet.rows.clone();

@@ -26,11 +26,11 @@ pub(crate) fn up() -> PathBuf {
     Path::new(skyward_sys::RUN).join("up")
 }
 
-/// Where a stopped system leaves the word for the app it stopped for.
+/// Where a stopped system leaves the word for why it stopped.
 ///
-/// The exit code says what kind of stop it was and nothing more: 67 is one
-/// code for every app that is not built yet, so which app it was has to
-/// travel beside the code rather than in it.
+/// The exit code says what kind of stop it was and nothing more: 131 says a
+/// signal asked for the stop, not that a person did, so the word the panel
+/// reads has to travel beside the code rather than in it.
 pub(crate) fn note() -> PathBuf {
     Path::new(skyward_sys::RUN).join("stop")
 }

@@ -49,7 +49,9 @@ pub(super) fn sidebar_section(screen: Screen, restore_job: bool) -> Option<Scree
         | Screen::ClockSettings
         | Screen::ClockSound
         | Screen::Music
+        | Screen::Browser
         | Screen::Tasks
+        | Screen::Weather
         | Screen::Store
         | Screen::Personalization
         | Screen::Personal(_)

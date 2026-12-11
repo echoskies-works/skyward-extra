@@ -295,8 +295,8 @@ pub(crate) fn failure(crash: Crash, code: i32, reason: Option<Reason>, lang: Lan
     // problems, and whoever is holding it already knows which one happened —
     // so name it, rather than print one generic sentence for both.
     let what = match crash {
-        Crash::Startup => ["Skyward-Extra has failed to startup.", "Skyward-Extra 启动失败了。"],
-        Crash::Runtime => ["Skyward-Extra stopped while running.", "Skyward-Extra 已停止运行。"],
+        Crash::Startup => ["Skyward-Extra has failed to startup...", "Skyward-Extra 启动失败了..."],
+        Crash::Runtime => ["Skyward-Extra has crashed...", "Skyward-Extra 崩溃了..."],
     };
     let mut lines = vec![
         // A face before the verdict. The sentence says what happened and
@@ -374,7 +374,7 @@ mod tests {
         // title, a blank and its rule, nothing more: the first item follows
         // the rule at once.
         for lang in BOTH {
-            assert_eq!(list(0, lang)[..3], confirm(Action::Reset, false, lang)[..3], "{lang:?}");
+            assert_eq!(list(0, lang)[..3], confirm(Action::PowerOff, false, lang)[..3], "{lang:?}");
         }
     }
 
@@ -442,8 +442,8 @@ mod tests {
     #[test]
     fn the_question_starts_on_no() {
         for lang in BOTH {
-            let lines = confirm(Action::Reset, false, lang);
-            assert_eq!(lines[3].text(), format!("{}{}", Action::Reset.label(lang), lang.pick(["?", "？"])));
+            let lines = confirm(Action::PowerOff, false, lang);
+            assert_eq!(lines[3].text(), format!("{}{}", Action::PowerOff.label(lang), lang.pick(["?", "？"])));
             assert_eq!(marked(&lines), vec![5], "{lang:?}: No is reversed");
             assert_eq!(lines[5].text(), lang.pick(["No", "否"]));
             assert_eq!(lines[6].text(), lang.pick(["Yes", "是"]));
@@ -453,7 +453,7 @@ mod tests {
     #[test]
     fn picking_yes_moves_the_band() {
         for lang in BOTH {
-            let lines = confirm(Action::Reset, true, lang);
+            let lines = confirm(Action::PowerOff, true, lang);
             assert_eq!(marked(&lines), vec![6], "{lang:?}: Yes is reversed");
             assert_eq!(lines[5].text(), lang.pick(["No", "否"]));
             assert_eq!(lines[6].text(), lang.pick(["Yes", "是"]));
@@ -466,14 +466,14 @@ mod tests {
         // question should read as part of the list rather than of the header.
         for lang in BOTH {
             assert_eq!(list(0, lang)[3].text(), Action::Continue.label(lang));
-            assert_eq!(confirm(Action::Reset, false, lang)[3].text(), format!("{}{}", Action::Reset.label(lang), lang.pick(["?", "？"])));
+            assert_eq!(confirm(Action::PowerOff, false, lang)[3].text(), format!("{}{}", Action::PowerOff.label(lang), lang.pick(["?", "？"])));
         }
     }
 
     #[test]
     fn the_legend_spells_the_keys_out_and_the_readings_follow_it() {
         for lang in BOTH {
-            for lines in [list(0, lang), confirm(Action::Reset, false, lang)] {
+            for lines in [list(0, lang), confirm(Action::PowerOff, false, lang)] {
                 let n = lines.len();
                 // The readings come last, behind a blank line. On a desk
                 // build there is no kernel to read, so there is neither a
@@ -673,8 +673,8 @@ mod tests {
     fn a_failure_says_what_happened_and_ends_with_the_way_out() {
         for lang in BOTH {
             for (crash, what) in [
-                (Crash::Startup, ["Skyward-Extra has failed to startup.", "Skyward-Extra 启动失败了。"]),
-                (Crash::Runtime, ["Skyward-Extra stopped while running.", "Skyward-Extra 已停止运行。"]),
+                (Crash::Startup, ["Skyward-Extra has failed to startup...", "Skyward-Extra 启动失败了..."]),
+                (Crash::Runtime, ["Skyward-Extra has crashed...", "Skyward-Extra 崩溃了..."]),
             ] {
                 let lines = failure(crash, 139, None, lang);
                 assert_eq!(lines[0].text(), "(T_T)", "{lang:?}: a face above the verdict, in both languages");
@@ -704,29 +704,16 @@ mod tests {
     #[test]
     fn a_stop_of_its_own_leaves_a_reason_between_the_code_and_the_way_out() {
         for lang in BOTH {
-            let plain = failure(Crash::Runtime, 67, None, lang);
-            let said = failure(Crash::Runtime, 67, Some(Reason::Music), lang);
+            let plain = failure(Crash::Runtime, 131, None, lang);
+            let said = failure(Crash::Runtime, 131, Some(Reason::Manual), lang);
             // A phone that fell over leaves nothing to say; one that stopped
-            // on purpose says which app, in a paragraph of its own.
+            // on purpose says why, in a paragraph of its own.
             assert_eq!(plain.len(), 6, "{lang:?}: a face, what happened, the code, a blank, the way out");
             assert_eq!(said.len(), 8, "{lang:?}: and two rows for the reason");
             assert_eq!(&said[..4], &plain[..4], "{lang:?}: nothing above the reason moves");
-            assert_eq!(said[4].text(), Reason::Music.label(lang), "{lang:?}: the app is named");
+            assert_eq!(said[4].text(), Reason::Manual.label(lang), "{lang:?}: the reason is named");
             assert_eq!(said[5].text(), "", "{lang:?}: a row of air under it");
             assert_eq!(&said[6..], &plain[4..], "{lang:?}: the way out is where it was");
-        }
-    }
-
-    #[test]
-    fn every_reason_lands_on_the_same_row() {
-        // Three apps, one layout: the panel must not move depending on which
-        // icon was tapped.
-        for lang in BOTH {
-            for reason in [Reason::Music, Reason::Browser, Reason::Tasks] {
-                let lines = failure(Crash::Runtime, 67, Some(reason), lang);
-                assert_eq!(lines.len(), 8, "{lang:?} {reason:?}");
-                assert_eq!(lines[4].text(), reason.label(lang), "{lang:?} {reason:?}");
-            }
         }
     }
 
@@ -749,13 +736,13 @@ mod tests {
         let (w, h) = (1200u32, 2608u32);
         for lang in BOTH {
             for crash in [Crash::Startup, Crash::Runtime] {
-                for (reason, count) in [(None, 6), (Some(Reason::Tasks), 8)] {
+                for (reason, count) in [(None, 6), (Some(Reason::Manual), 8)] {
                     let mut screen = Screen::new(w, h);
-                    draw(&mut screen, View::Failure { crash, code: 67, reason }, lang);
+                    draw(&mut screen, View::Failure { crash, code: 131, reason }, lang);
                     // What happened, the code, a blank, the reason where
                     // there is one, and how to leave: rows of cells and
                     // nothing under them.
-                    let lines = failure(crash, 67, reason, lang).len();
+                    let lines = failure(crash, 131, reason, lang).len();
                     assert_eq!(lines, count, "{lang:?} {crash:?} {reason:?}");
                     let below = top(h) as u32 + lines as u32 * LINE_H;
                     let lit = |y: u32| (0..w).any(|x| screen.data[((y * w + x) * 4) as usize] != 0);
@@ -801,17 +788,15 @@ mod tests {
             strings.extend(ITEMS.iter().map(|item| item.label(lang).to_string()));
             strings.extend(ITEMS.iter().flat_map(|item| [format!("{}{}", item.label(lang), lang.pick(["?", "？"])), item.label(lang).to_string()]));
             strings.extend([lang.pick(["No", "否"]).to_string(), lang.pick(["Yes", "是"]).to_string()]);
-            strings.extend([lang.pick(["Error code:", "错误代码:"]).to_string(), "139".to_string(), "67".to_string(), "-2147483648".to_string()]);
+            strings.extend([lang.pick(["Error code:", "错误代码:"]).to_string(), "139".to_string(), "131".to_string(), "-2147483648".to_string()]);
             // Not drawn yet, but the day it is, it must not come out as a row
             // of question marks: the glyph table is checked here rather than
             // on a phone whose system is already the thing that broke.
             strings.push(lang.pick(BATTERY_LOW).to_string());
-            for reason in [Reason::Music, Reason::Browser, Reason::Tasks] {
-                strings.push(reason.label(lang).to_string());
-            }
+            strings.push(Reason::Manual.label(lang).to_string());
             for crash in [Crash::Startup, Crash::Runtime] {
                 strings.extend(failure(crash, 139, None, lang).into_iter().map(|line| line.text().to_string()));
-                strings.extend(failure(crash, 67, Some(Reason::Tasks), lang).into_iter().map(|line| line.text().to_string()));
+                strings.extend(failure(crash, 131, Some(Reason::Manual), lang).into_iter().map(|line| line.text().to_string()));
             }
 
             for text in strings {

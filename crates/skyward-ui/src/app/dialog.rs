@@ -165,13 +165,6 @@ pub(super) fn sheet_hit(t: &Theme, f: &Fonts, rows: &SheetRows, body: &str, show
     None
 }
 
-/// Whether (x, y) falls outside the card shown by `shown`.
-pub(super) fn sheet_miss(t: &Theme, f: &Fonts, rows: &SheetRows, body: &str, shown: f32, x: f32, y: f32) -> bool {
-    let geom = sheet_geom(t, f, body, rows);
-    let off = sheet_off(t, shown);
-    !Rect::new(geom.card.x, geom.card.y + off, geom.card.w, geom.card.h).contains(x, y)
-}
-
 /// One ordinary sheet: what it says, the keys it offers and when it came up.
 /// `closing` is set when a key is pressed; the sheet stays until it has
 /// fallen back to the foot, so the page behind comes up with it.

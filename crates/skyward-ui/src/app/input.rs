@@ -1390,19 +1390,18 @@ mod tests {
         assert_eq!(app.screen(), Screen::Desktop, "a scroll opens nothing");
     }
 
-    /// A tile with nothing behind it answers the finger the same way: it
-    /// darkens, and letting it go opens nothing.
+    /// A tile answers the finger wherever it leads: it darkens under it, and
+    /// is clean the moment it is let go.
     #[test]
-    fn a_tile_with_nothing_behind_it_darkens_too() {
+    fn a_tile_darkens_under_the_finger() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Desktop, W, H, PPD);
-        let tile = app.frame(&f, &i).tiles.iter().find(|(a, _)| *a == Action::NotReady("weather")).expect("the weather's tile").1;
+        let tile = app.frame(&f, &i).tiles.iter().find(|(a, _)| *a == Action::Open(Screen::Weather)).expect("the weather's tile").1;
         let (x, y) = tile.centre();
         app.touch(Touch::Down(x, y), &f, 1000);
-        assert!(app.icon_press.is_some(), "a tile with nothing behind it still answers");
+        assert!(app.icon_press.is_some(), "a tile answers the finger");
         app.touch(Touch::Up, &f, 1100);
         assert!(app.icon_press.is_none(), "and is clean the moment it is let go");
-        assert_eq!(app.screen(), Screen::Desktop, "opening nothing in its place");
     }
 
     /// A page opened from the desktop with no icon to come from grows out of

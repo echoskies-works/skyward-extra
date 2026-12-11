@@ -10,8 +10,10 @@ use crate::lang::Lang;
 pub enum Action {
     /// Hand over to Aether and get out of the way.
     Continue,
-    /// Wipe what Aether keeps.
-    Reset,
+    /// Forget the suspended state Aether saved, so its next start is a start
+    /// rather than a return. Nothing is dropped: a suspended state is a
+    /// snapshot, and the pages that would restore it are elsewhere.
+    ClearSuspend,
     /// The sub-menu for a phone that will not start: reinstall, roll back,
     /// repair, the things that need more than two keys to explain.
     Troubleshoot,
@@ -32,7 +34,7 @@ impl Action {
     pub fn label(self, lang: Lang) -> &'static str {
         lang.pick(match self {
             Action::Continue => ["Continue Startup", "继续启动"],
-            Action::Reset => ["Reset Skyward-Extra", "重置 Skyward-Extra"],
+            Action::ClearSuspend => ["Clear suspended state", "清除挂起状态"],
             Action::Troubleshoot => ["Troubleshoot", "疑难解答"],
             Action::Fastboot => ["Start Fastboot mode", "启动 Fastboot 模式"],
             Action::PowerOff => ["Power off", "关机"],
@@ -42,8 +44,8 @@ impl Action {
     /// Whether choosing it drops what is on the phone. Those ask first.
     pub fn is_destructive(self) -> bool {
         match self {
-            Action::Continue | Action::Troubleshoot | Action::Fastboot => false,
-            Action::Reset | Action::PowerOff => true,
+            Action::Continue | Action::ClearSuspend | Action::Troubleshoot | Action::Fastboot => false,
+            Action::PowerOff => true,
         }
     }
 }
@@ -53,7 +55,7 @@ impl Action {
 /// Five is the whole menu: two working keys have to walk it one line per
 /// press, and anything longer stops being something you can use without
 /// looking.
-pub const ITEMS: [Action; 5] = [Action::Continue, Action::Reset, Action::Troubleshoot, Action::Fastboot, Action::PowerOff];
+pub const ITEMS: [Action; 5] = [Action::Continue, Action::ClearSuspend, Action::Troubleshoot, Action::Fastboot, Action::PowerOff];
 
 /// A key the menu understands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -89,55 +91,39 @@ pub enum Crash {
 
 /// Why Aether stopped, when it stopped on purpose.
 ///
-/// A number cannot say this: 67 is one code for one thing — an app that is
-/// named on the desktop and not built yet — and three icons stop the same
-/// way, and a signal says how a system ended without saying who ended it. So
-/// the reason is said in words, and the words are written here rather than in
-/// Aether's own crate: the panel is the one that prints them, in the language
-/// the panel speaks, and Aether only leaves the word behind. [`Reason::tag`]
-/// is that word, and it is what Aether writes.
+/// A number cannot say this: a code says how a system ended, and a signal says
+/// the same without saying who ended it. So the reason is said in words, and
+/// the words are written here rather than in Aether's own crate: the panel is
+/// the one that prints them, in the language the panel speaks, and Aether only
+/// leaves the word behind. [`Reason::tag`] is that word, and it is what Aether
+/// writes.
+///
+/// One case, and it is about the person: the desktop used to stop the system
+/// for every app whose page was not built, and those pages exist now, so the
+/// stop that names an app is gone with them. What is left is the stop a person
+/// asks for at a shell, to see this screen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Reason {
-    /// The player.
-    Music,
-    /// The browser.
-    Browser,
-    /// The tasks page.
-    Tasks,
-    /// The weather page.
-    Weather,
     /// No app at all: a person at a shell asked the system to stop, so that
-    /// the failure screen could be seen on purpose. The one reason here that
-    /// is about the person rather than about a page.
+    /// the failure screen could be seen on purpose.
     Manual,
 }
 
 impl Reason {
     /// The line on the panel, after the code and a row of air.
     ///
-    /// Said the way a person would say it, and about what happened rather
-    /// than about the code: whoever tapped the icon knows which one they
-    /// tapped, and what they need to be told is that it is not their phone
-    /// that is broken. [`Reason::Manual`] is the same courtesy the other way
-    /// round — the phone is fine, and the person asked for this.
+    /// Said the way a person would say it, and about what happened rather than
+    /// about the code: the phone is fine, and the person asked for this.
     pub fn label(self, lang: Lang) -> &'static str {
-        lang.pick(match self {
-            Reason::Music => ["The player is not built yet.", "音乐还没做好"],
-            Reason::Browser => ["The browser is not built yet.", "浏览器还没做好"],
-            Reason::Tasks => ["The tasks page is not built yet.", "任务管理器还没做好"],
-            Reason::Weather => ["The weather page is not built yet.", "天气还没做好"],
-            Reason::Manual => ["The crash was requested by user.", "用户故意触发了崩溃。"],
-        })
+        match self {
+            Reason::Manual => lang.pick(["The crash was requested by user.", "用户故意触发了崩溃。"]),
+        }
     }
 
     /// The word Aether writes in its stop note. Short, lower case and
     /// ASCII, since it travels through a file rather than through the panel.
     pub fn tag(self) -> &'static str {
         match self {
-            Reason::Music => "music",
-            Reason::Browser => "browser",
-            Reason::Tasks => "tasks",
-            Reason::Weather => "weather",
             Reason::Manual => "manual",
         }
     }
@@ -154,10 +140,10 @@ impl Reason {
 /// Every reason there is, so the words the panel prints and the words Aether
 /// writes stay in one list.
 ///
-/// [`Reason::Manual`] belongs here as much as the four apps do: a word that
-/// is written but never read back would be a reason line the panel silently
+/// [`Reason::Manual`] belongs here as much as any other: a word that is
+/// written but never read back would be a reason line the panel silently
 /// drops, and that is exactly the failure this list exists to prevent.
-const ALL: [Reason; 5] = [Reason::Music, Reason::Browser, Reason::Tasks, Reason::Weather, Reason::Manual];
+const ALL: [Reason; 1] = [Reason::Manual];
 
 /// What is on the screen right now.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -286,14 +272,13 @@ mod tests {
     }
 
     #[test]
-    fn a_destructive_line_asks_and_starts_on_no() {
+    fn clearing_a_suspension_asks_nothing() {
+        // Nothing is dropped by asking the phone to forget a suspended state,
+        // so the menu goes straight through, as fastboot does.
         let mut menu = Menu::new();
         menu.key(Key::Down);
-        assert_eq!(menu.key(Key::Power), Step::Redraw);
-        assert_eq!(menu.view(), View::Confirm { action: Action::Reset, yes: false });
-        // Power on "No" backs out and changes nothing.
-        assert_eq!(menu.key(Key::Power), Step::Redraw);
-        assert_eq!(menu.view(), View::List { sel: 1 });
+        assert_eq!(menu.key(Key::Power), Step::Done(Action::ClearSuspend));
+        assert_eq!(menu.view(), View::List { sel: 1 }, "no question stood in the way");
     }
 
     #[test]
@@ -326,22 +311,28 @@ mod tests {
 
     #[test]
     fn either_key_toggles_the_answer() {
+        // Power off is the one line that asks, so the cursor has to walk all
+        // the way down before there is a question to toggle.
         let mut menu = Menu::new();
-        menu.key(Key::Down);
+        for _ in 0..ITEMS.len() - 1 {
+            menu.key(Key::Down);
+        }
         menu.key(Key::Power);
         menu.key(Key::Down);
-        assert_eq!(menu.view(), View::Confirm { action: Action::Reset, yes: true });
+        assert_eq!(menu.view(), View::Confirm { action: Action::PowerOff, yes: true });
         menu.key(Key::Up);
-        assert_eq!(menu.view(), View::Confirm { action: Action::Reset, yes: false });
+        assert_eq!(menu.view(), View::Confirm { action: Action::PowerOff, yes: false });
     }
 
     #[test]
     fn backing_out_leaves_the_cursor_where_it_was() {
         let mut menu = Menu::new();
-        menu.key(Key::Down);
+        for _ in 0..ITEMS.len() - 1 {
+            menu.key(Key::Down);
+        }
         menu.key(Key::Power);
         menu.key(Key::Power);
-        assert_eq!(menu.view(), View::List { sel: 1 });
+        assert_eq!(menu.view(), View::List { sel: ITEMS.len() - 1 });
         assert_eq!(menu.key(Key::Power), Step::Redraw, "asking again, not going through");
     }
 
@@ -359,23 +350,22 @@ mod tests {
             }
         }
         // The note is a line of a file, so it arrives with a newline on it.
-        assert_eq!(Reason::from_tag("music\n"), Some(Reason::Music));
+        assert_eq!(Reason::from_tag("manual\n"), Some(Reason::Manual));
         // A word this panel does not know is no reason at all, rather than a
-        // wrong one: the code on the screen is still right.
+        // wrong one: the code on the screen is still right. The four words
+        // that named apps are the case in point now — the pages exist, and a
+        // note left by an older Aether is read as a bare code.
+        assert_eq!(Reason::from_tag("music"), None);
         assert_eq!(Reason::from_tag("telephone"), None);
         assert_eq!(Reason::from_tag(""), None);
     }
 
     #[test]
     fn every_reason_says_its_line_in_each_language() {
-        // The words themselves, not just that they exist: these are the lines
-        // a person reads after tapping an icon, and they are said about what
-        // happened rather than about the code.
+        // The words themselves, not just that they exist: the one line left is
+        // what a person reads after asking the system to stop, and it is said
+        // about what happened rather than about the code.
         let said = [
-            (Reason::Music, ["The player is not built yet.", "音乐还没做好"]),
-            (Reason::Browser, ["The browser is not built yet.", "浏览器还没做好"]),
-            (Reason::Tasks, ["The tasks page is not built yet.", "任务管理器还没做好"]),
-            (Reason::Weather, ["The weather page is not built yet.", "天气还没做好"]),
             (Reason::Manual, ["The crash was requested by user.", "用户故意触发了崩溃。"]),
         ];
         for (reason, [en, zh]) in said {

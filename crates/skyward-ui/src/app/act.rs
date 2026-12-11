@@ -21,7 +21,6 @@ impl App {
                 }
                 return self.arrive_at(s);
             }
-            Action::NotReady(tag) => return vec![Effect::Stop { code: NOT_READY, reason: Some(tag) }],
             Action::OpenData => return self.open_data(),
             Action::Skip => {
                 if self.stack.len() > self.min_stack() {
@@ -192,15 +191,12 @@ impl App {
                 self.refresh();
                 return vec![Effect::TimerAlarm { on: false }];
             }
-            // A power-menu entry: the menu goes, and the three that change
-            // the phone's state ask for a word first. Cancel only puts the
-            // menu away, so a stray pick leaves everything as it was.
+            // A power-menu entry: the menu goes, and the key asks for a word
+            // first. Putting the menu away is a tap on the ground, not a key.
             Action::PowerMenuChoice(choice) => {
                 self.hide_power_menu();
-                if choice != power::PowerChoice::Cancel {
-                    let (title, body, rows) = power::power_confirm(choice, l);
-                    self.show_sheet(title, body, rows, now);
-                }
+                let (title, body, rows) = power::power_confirm(choice, l);
+                self.show_sheet(title, body, rows, now);
             }
             // The cancelling key of a sheet: it goes, and whatever was under
             // it — desktop, app or lock — carries on untouched.
@@ -1247,40 +1243,25 @@ mod tests {
     }
 
     #[test]
-    fn an_icon_with_nothing_behind_it_stops_the_system_and_names_itself() {
+    fn an_icon_with_nothing_behind_it_opens_its_empty_page() {
         let (f, i) = (fonts(), info());
-        let mut app = App::new(Screen::Desktop, 1080, 2400, 3.0);
-        // The two icons standing in for apps that are not built yet answer
-        // with the one code for both and their own word: the code says what
-        // kind of stop it was, the word says which app. Tapping one must not
-        // open anything first — there is nothing to open. The player and the
-        // tasks page used to answer this way too and now stand pages of
-        // their own.
-        for (tag, name) in [("browser", "浏览器"), ("weather", "天气")] {
-            let fx = tap(&mut app, &f, &i, Action::NotReady(tag));
-            assert!(
-                matches!(fx.as_slice(), [Effect::Stop { code: NOT_READY, reason: Some(said) }] if *said == tag),
-                "{name}: {fx:?}"
-            );
-            assert_eq!(app.screen(), Screen::Desktop, "{name}: nothing is opened on the way");
+        // The two icons whose pages are still empty open them: what is not
+        // built yet is said on the page the tap asked for, and the system
+        // stays up. A tap used to stop it with a code for an app that was
+        // not built; nothing on the desktop does that any more.
+        for (screen, name) in [(Screen::Browser, "浏览器"), (Screen::Weather, "天气")] {
+            let mut app = App::new(Screen::Desktop, 1080, 2400, 3.0);
+            let fx = tap(&mut app, &f, &i, Action::Open(screen));
+            assert!(fx.is_empty(), "{name}: opening a page asks for nothing: {fx:?}");
+            assert_eq!(app.screen(), screen, "{name}: the page the icon names is the one opened");
         }
     }
 
-    #[test]
-    fn every_app_the_desktop_cannot_open_yet_says_which_one_it_is() {
-        // The words the desktop writes have to be the words the panel looks
-        // up: a tag the panel does not know loses the line in the middle of a
-        // crash screen, which is the one place it is needed.
-        let mut tags = crate::pages::not_built();
-        tags.sort();
-        assert_eq!(tags, ["browser", "weather"]);
-    }
-
     fn page_actions(app: &mut App, f: &Fonts, i: &DeviceInfo) -> Vec<Action> {
-        // A page may carry hits that are not links to another page: only
-        // the opens and the not-yets say what this list holds.
+        // A page may carry hits that are not links to another page: only the
+        // opens say what this list holds.
         app.frame(f, i).hits.iter().map(|h| h.action)
-            .filter(|a| matches!(a, Action::Open(_) | Action::NotReady(_)))
+            .filter(|a| matches!(a, Action::Open(_)))
             .collect()
     }
 
@@ -1294,9 +1275,9 @@ mod tests {
             Action::Open(Screen::Clock),
             Action::Open(Screen::Calculator),
             Action::Open(Screen::Music),
-            Action::NotReady("browser"),
+            Action::Open(Screen::Browser),
             Action::Open(Screen::Tasks),
-            Action::NotReady("weather"),
+            Action::Open(Screen::Weather),
             Action::Open(Screen::Store),
         ], "all nine desktop apps are here, including the recovery and the files");
 
@@ -1345,11 +1326,12 @@ mod tests {
     }
 
     #[test]
-    fn a_desktop_app_not_built_yet_stops_from_apps_too() {
+    fn a_desktop_app_opens_from_apps_too() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Apps, W, H, PPD);
-        let fx = tap(&mut app, &f, &i, Action::NotReady("browser"));
-        assert!(matches!(fx.as_slice(), [Effect::Stop { code: NOT_READY, reason: Some(tag) }] if *tag == "browser"));
+        let fx = tap(&mut app, &f, &i, Action::Open(Screen::Browser));
+        assert!(fx.is_empty(), "opening a page asks for nothing: {fx:?}");
+        assert_eq!(app.screen(), Screen::Browser);
     }
 
     #[test]

@@ -16,11 +16,11 @@ fn main() {
     let w: u32 = args.next().and_then(|v| v.parse().ok()).unwrap_or(1080);
     let h: u32 = args.next().and_then(|v| v.parse().ok()).unwrap_or(2400);
     let view = match args.next().as_deref() {
-        Some("confirm") => View::Confirm { action: Action::Reset, yes: false },
+        Some("confirm") => View::Confirm { action: Action::PowerOff, yes: false },
         Some("yes") => View::Confirm { action: Action::PowerOff, yes: true },
         Some("fail") => View::Failure { crash: Crash::Startup, code: 139, reason: None },
         Some("crash") => View::Failure { crash: Crash::Runtime, code: 139, reason: None },
-        Some("stop") => View::Failure { crash: Crash::Runtime, code: 67, reason: Some(Reason::Music) },
+        Some("stop") => View::Failure { crash: Crash::Runtime, code: 131, reason: Some(Reason::Manual) },
         Some("list") | None => View::List { sel: 0 },
         Some(other) => {
             eprintln!("unknown view {other:?}: list, confirm, yes, fail, crash or stop");

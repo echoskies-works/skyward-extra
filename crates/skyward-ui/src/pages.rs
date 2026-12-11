@@ -82,7 +82,9 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::ClockSettings => clock_settings(cx),
         Screen::ClockSound => clock_sounds(cx),
         Screen::Music => music(cx),
+        Screen::Browser => browser(cx),
         Screen::Tasks => tasks(cx),
+        Screen::Weather => weather(cx),
         Screen::Store => store(cx),
         Screen::Home => home(cx),
         Screen::Settings => settings(cx),
@@ -248,24 +250,17 @@ fn hits(rects: &[Rect], actions: &[Action]) -> Vec<Hit> {
     rects.iter().zip(actions).map(|(&rect, &action)| Hit { rect, action }).collect()
 }
 
-/// What a touch on a desktop icon does.
-#[derive(Clone, Copy)]
-enum Opens {
-    /// The page it opens.
-    Page(Screen),
-    /// Nothing yet: the app is named on the desktop and not built, so a touch
-    /// stops the system where it stands and the panel says which app it
-    /// stopped for. The word is the one the panel looks the app up by.
-    NotYet(&'static str),
-}
-
 /// One icon on Project Aether's desktop: the name under it, the glyph on its
-/// tile, the colour of that tile, and what a touch on it does.
+/// tile, the colour of that tile, and the page a touch on it opens.
 struct DeskApp {
     name: Text,
     icon: Icon,
     color: Rgba,
-    opens: Opens,
+    /// The page this icon opens. Every icon opens one, even where the page is
+    /// empty so far: a tap that went nowhere used to stop the system so that
+    /// the failure screen could say why, and an empty page says the same in a
+    /// word without costing a restart to read.
+    opens: Screen,
 }
 
 /// The desktop's icons, laid out four to a row in the order written here.
@@ -274,58 +269,53 @@ const DESKTOP_APPS: [DeskApp; 9] = [
         name: tri("恢复模式", "恢復模式", "Recovery"),
         icon: Icon::Gear,
         color: Rgba::rgb(0x33, 0x82, 0xf5),
-        opens: Opens::Page(Screen::Home),
+        opens: Screen::Home,
     },
     DeskApp {
         name: tri("文件管理", "檔案管理", "Files"),
         icon: Icon::Folder,
         color: Rgba::rgb(0xf2, 0x9d, 0x22),
-        opens: Opens::Page(Screen::Files),
+        opens: Screen::Files,
     },
     DeskApp {
         name: tri("时钟", "時鐘", "Clock"),
         icon: Icon::Clock,
         color: Rgba::rgb(0x11, 0xb8, 0x81),
-        opens: Opens::Page(Screen::Clock),
+        opens: Screen::Clock,
     },
     DeskApp {
         name: tri("计算器", "計算機", "Calculator"),
         icon: Icon::Calculator,
         color: Rgba::rgb(0x67, 0x6e, 0x7a),
-        opens: Opens::Page(Screen::Calculator),
+        opens: Screen::Calculator,
     },
-    // The player and the tasks page stand pages of their own, empty for now:
-    // they open rather than stopping the system, so the way in is settled
-    // before there is anything to hear or to read. The browser and the
-    // weather page are still nothing but their icons, and a touch on either
-    // stops the system with the code for an app that is not built, so the
-    // icon answers rather than doing nothing — the panel that catches the
-    // stop says which it was, in words.
+    // Every one of these stands a page of its own, empty for now: they open
+    // rather than stopping the system, so the way in is settled before there
+    // is anything to hear, to read or to look up. An empty page says what a
+    // stop used to say, and does not cost a restart to read.
     DeskApp {
         name: tri("音乐", "音樂", "Music"),
         icon: Icon::Music,
         color: Rgba::rgb(0xf2, 0x6b, 0x3a),
-        opens: Opens::Page(Screen::Music),
+        opens: Screen::Music,
     },
     DeskApp {
         name: tri("浏览器", "瀏覽器", "Browser"),
         icon: Icon::Browser,
         color: Rgba::rgb(0x1f, 0xa8, 0xb8),
-        opens: Opens::NotYet("browser"),
+        opens: Screen::Browser,
     },
     DeskApp {
         name: tri("任务管理器", "工作管理員", "Tasks"),
         icon: Icon::Tasks,
         color: Rgba::rgb(0x7a, 0x5c, 0xf0),
-        opens: Opens::Page(Screen::Tasks),
+        opens: Screen::Tasks,
     },
-    // The weather page is the same kind of nothing for now, and answers the
-    // same way, so that a tap on it is never silence.
     DeskApp {
         name: tri("天气", "天氣", "Weather"),
         icon: Icon::Weather,
         color: Rgba::rgb(0x2c, 0xa6, 0xdd),
-        opens: Opens::NotYet("weather"),
+        opens: Screen::Weather,
     },
     // The store stands a page of its own with three faces and nothing on
     // them yet, as the tasks page does: the way in is settled before there
@@ -335,7 +325,7 @@ const DESKTOP_APPS: [DeskApp; 9] = [
         name: tri("Aether 商店", "Aether 商店", "Aether Store"),
         icon: Icon::Store,
         color: Rgba::rgb(0xd9, 0xa2, 0x1b),
-        opens: Opens::Page(Screen::Store),
+        opens: Screen::Store,
     },
 ];
 
@@ -394,7 +384,7 @@ pub fn desk_pages() -> usize {
 /// and where the first row clears the bar. Changing one without the other
 /// puts a page back into a square that is not there.
 pub fn tile_of(t: &Theme, screen: Screen) -> Option<Rect> {
-    let at = DESKTOP_APPS.iter().position(|app| matches!(app.opens, Opens::Page(s) if s == screen))?;
+    let at = DESKTOP_APPS.iter().position(|app| app.opens == screen)?;
     let m = &t.m;
     let tile = m.dp(DESKTOP_TILE_DP);
     let gap = m.dp(DESKTOP_GAP_DP);
@@ -406,22 +396,6 @@ pub fn tile_of(t: &Theme, screen: Screen) -> Option<Rect> {
     let x = margin_x + col * (tile + gap);
     let y = widgets::bar_bottom(t) - m.dp(14.0) + row * m.dp(104.8);
     Some(Rect::new(x, y, tile, tile))
-}
-
-/// The apps the desktop names and cannot open yet, by the word the panel
-/// looks them up by.
-///
-/// Written out here and nowhere else: the words are what a stop note carries
-/// to a panel that has a line for each, so a word this returns and the panel
-/// does not know is a reason lost on the one screen that needed it.
-pub fn not_built() -> Vec<&'static str> {
-    DESKTOP_APPS
-        .iter()
-        .filter_map(|app| match app.opens {
-            Opens::NotYet(tag) => Some(tag),
-            Opens::Page(_) => None,
-        })
-        .collect()
 }
 
 /// The desktop's wallpaper: black whichever theme is on, since a desktop
@@ -444,7 +418,7 @@ pub const DESKTOP_STATUS: Rgba = Rgba::rgb(224, 224, 224);
 /// were rather than the icon losing its word.
 fn desk_name<'a>(s: &'a State, app: &DeskApp, l: Lang) -> &'a str {
     match app.opens {
-        Opens::Page(Screen::Home) if s.home.title_on_desktop && !s.home.title.is_empty() => &s.home.title,
+        Screen::Home if s.home.title_on_desktop && !s.home.title.is_empty() => &s.home.title,
         _ => l.pick(app.name),
     }
 }
@@ -533,16 +507,11 @@ pub fn desktop(cx: &Ctx) -> Frame {
         icons::glyph(&mut c, app.icon, x, cy, tile * 0.64, ink);
         c.text_center(&f.label, desk_name(cx.state, app, l), x, cy + tile / 2.0 + m.dp(12.5), m.dp(12.3), ink);
         // The whole cell answers a touch, as a phone's desktop icon does —
-        // including the ones with nothing behind them, which answer by
-        // stopping rather than by opening.
+        // including the ones whose page is still empty, which open it rather
+        // than doing nothing.
         let square = Rect::new(x0, y0, tile, tile);
-        let action = match app.opens {
-            Opens::Page(screen) => {
-                launches.push((screen, square));
-                Action::Open(screen)
-            }
-            Opens::NotYet(tag) => Action::NotReady(tag),
-        };
+        launches.push((app.opens, square));
+        let action = Action::Open(app.opens);
         tiles.push((action, square));
         out.push(Hit { rect: Rect::new(x - (tile + gap) / 2.0, y, tile + gap, row_h), action });
     }
@@ -4179,15 +4148,16 @@ pub fn backup_job(cx: &Ctx) -> Frame {
 
 const APPS_TITLE: Text = tri("应用", "應用", "Apps");
 const PLUGINS_TITLE: Text = tri("插件", "插件", "Plugins");
+const BROWSER_TITLE: Text = tri("浏览器", "瀏覽器", "Browser");
+const WEATHER_TITLE: Text = tri("天气", "天氣", "Weather");
 const PLUGINS_SOON: Text = tri("敬请期待", "敬請期待", "Coming soon");
 const APPS_SOON: Text = tri("应用还没做好", "應用還沒做好", "Apps aren't ready yet");
 
 /// Every app the desktop carries, in one list. The home page's apps row
 /// opens this page; a touch on a row opens the page that app's icon on the
-/// desktop would open, including the ones not built yet, which answer by
-/// stopping rather than by opening an empty page. Unlike the list the
-/// advanced page used to carry, nothing is left out: this page is where
-/// all of them are named, including the recovery and the files.
+/// desktop would open, empty ones included. Unlike the list the advanced
+/// page used to carry, nothing is left out: this page is where all of them
+/// are named, including the recovery and the files.
 pub fn apps(cx: &Ctx) -> Frame {
     let (t, f, l) = (cx.t, cx.f, cx.state.lang);
     let mut c = long_page(cx);
@@ -4200,10 +4170,7 @@ pub fn apps(cx: &Ctx) -> Frame {
     let list = widgets::list(&mut c, t, f, top, &rows);
     let opens: Vec<Action> = DESKTOP_APPS
         .iter()
-        .map(|app| match app.opens {
-            Opens::Page(screen) => Action::Open(screen),
-            Opens::NotYet(tag) => Action::NotReady(tag),
-        })
+        .map(|app| Action::Open(app.opens))
         .collect();
     out.extend(hits(&list.rows, &opens));
 
@@ -4219,6 +4186,27 @@ pub fn plugins(cx: &Ctx) -> Frame {
     let mut c = page(cx);
     c.text_center(&f.body, l.pick(PLUGINS_SOON), m.w as f32 / 2.0, m.h as f32 / 2.0, m.sub_px, t.pal.subtitle);
     Frame::new(t, c, Vec::new(), l.pick(PLUGINS_TITLE), m.content_top)
+}
+
+/// Where the browser will stand once there is one. The same page the plugins
+/// one is, down to the word in the middle: a tap on the icon opens this
+/// rather than stopping the system, so what is not built yet is said once,
+/// where it was asked for.
+pub fn browser(cx: &Ctx) -> Frame {
+    let (t, f, l) = (cx.t, cx.f, cx.state.lang);
+    let m = &t.m;
+    let mut c = page(cx);
+    c.text_center(&f.body, l.pick(PLUGINS_SOON), m.w as f32 / 2.0, m.h as f32 / 2.0, m.sub_px, t.pal.subtitle);
+    Frame::new(t, c, Vec::new(), l.pick(BROWSER_TITLE), m.content_top)
+}
+
+/// The weather page's answer, the browser's in every way but its title.
+pub fn weather(cx: &Ctx) -> Frame {
+    let (t, f, l) = (cx.t, cx.f, cx.state.lang);
+    let m = &t.m;
+    let mut c = page(cx);
+    c.text_center(&f.body, l.pick(PLUGINS_SOON), m.w as f32 / 2.0, m.h as f32 / 2.0, m.sub_px, t.pal.subtitle);
+    Frame::new(t, c, Vec::new(), l.pick(WEATHER_TITLE), m.content_top)
 }
 
 /// The home page's arrangement, changed here: its title, the entries under

@@ -184,17 +184,18 @@ mod tests {
             End::Stopped { code: 139, crash: Crash::Runtime, reason: None }
         );
         assert_eq!(
-            ended(exited(67), true, Some("music")),
-            End::Stopped { code: 67, crash: Crash::Runtime, reason: Some(Reason::Music) }
+            ended(exited(131), true, Some("manual")),
+            End::Stopped { code: 131, crash: Crash::Runtime, reason: Some(Reason::Manual) }
         );
     }
 
     #[test]
     fn a_word_the_panel_does_not_know_leaves_the_code_alone() {
-        // A newer system may stop for an app this panel has never heard of.
+        // A note left by an older Aether names an app whose page exists now;
+        // this panel has no line for it, and the code still says what happened.
         assert_eq!(
-            ended(exited(67), true, Some("calculator")),
-            End::Stopped { code: 67, crash: Crash::Runtime, reason: None }
+            ended(exited(131), true, Some("music")),
+            End::Stopped { code: 131, crash: Crash::Runtime, reason: None }
         );
     }
 
