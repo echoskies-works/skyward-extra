@@ -629,6 +629,8 @@ file_transfer_note = "オンにすると、内部ストレージの復号後に�
 debugging = "デバッグ"
 about = "情報"
 volume_keys = "音量キーでカーソルを移動"  # swex
+restore = "初期設定に戻す"  # swex
+restore_ask = "テーマ、明るさ、音、時刻などの設定が初期状態に戻り、壁紙も既定のものに戻ります。言語は変わりません。"  # swex
 
 [reboot]
 to = "再起動先"

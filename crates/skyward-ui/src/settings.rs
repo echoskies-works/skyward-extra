@@ -611,6 +611,32 @@ mod tests {
     }
 
     #[test]
+    fn putting_the_settings_back_keeps_the_language_and_the_picture() {
+        let mut state = State {
+            lang: Lang::Ja,
+            language_chosen: true,
+            dark: true,
+            brightness: 0.2,
+            vibrate: false,
+            volume_keys: true,
+            desk_wallpaper: "night".into(),
+            lock_wallpaper: "starsky".into(),
+            ..State::default()
+        };
+        Settings::default().apply(&mut state);
+        assert_eq!(state.lang, Lang::Ja, "a page that changed tongue would be one the person could not read back");
+        assert!(state.language_chosen, "and the choice stands in the file");
+        assert!(!state.dark, "everything else is the one a recovery starts with");
+        assert!(!state.volume_keys);
+        assert!(state.vibrate);
+        // The default names no wallpaper, and an empty key is left alone so
+        // that a file from before the picker does not blank the screen. A
+        // reset clears the two keys itself, in the runtime.
+        assert_eq!(state.desk_wallpaper, "night");
+        assert_eq!(state.lock_wallpaper, "starsky");
+    }
+
+    #[test]
     fn a_file_that_could_not_be_read_is_left_alone_until_its_place_is_made_afresh() {
         let mut keeper = Keeper::new(&Kept::Unreadable);
         let dark = Settings { dark: true, ..Settings::default() };

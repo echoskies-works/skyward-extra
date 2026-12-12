@@ -5,8 +5,7 @@ use super::*;
 
 impl App {
     /// Carry out a tapped control.
-    pub(super) fn act(&mut self, action: Action, now: u64) -> Vec<Effect> {
-        let l = self.state.lang;
+    pub(super) fn act(&mut self, action: Action, now: u64) -> Vec<Effect> {        let l = self.state.lang;
         match action {
             Action::Open(s) => {
                 if s == Screen::Search && self.screen() == Screen::Home && !self.split_active() {
@@ -354,6 +353,18 @@ impl App {
                 ]];
                 self.show_sheet(texts::arrange::RESET, body, rows, now);
             }
+            // Putting the settings back asks the same way: nothing changes
+            // until the card's key is touched, and the one beside it leaves
+            // the phone as it stands.
+            Action::AskRestoreSettings => {
+                let body = l.pick(texts::settings::RESTORE_ASK).to_string();
+                let rows = vec![vec![
+                    (texts::common::CANCEL, Action::SheetCancel),
+                    (texts::settings::RESTORE, Action::RestoreSettings),
+                ]];
+                self.show_sheet(texts::settings::RESTORE, body, rows, now);
+            }
+            Action::RestoreSettings => return vec![Effect::RestoreSettings],
             Action::Confirm(_) => self.say(l.pick(texts::toast::SLIDE_RIGHT), now),
             Action::Slider(_) | Action::Pattern => {}
             Action::Sideload => match self.state.install {
@@ -1004,6 +1015,13 @@ impl App {
         Vec::new()
     }
 
+    /// Ask what `action` asks, as a finger on the row that carries it does.
+    /// A card that stands on a row below the fold is shown by the preview
+    /// without dragging the page down to it first.
+    pub fn ask(&mut self, action: Action, now: u64) -> Vec<Effect> {
+        self.act(action, now)
+    }
+
     /// What a swipe-to-confirm control slid to its end does.
     pub(super) fn confirmed(&mut self, which: Confirm, now: u64) -> Vec<Effect> {
         let (l, mut fx) = (self.state.lang, Vec::new());
@@ -1448,5 +1466,20 @@ mod tests {
         let fx = app.confirmed(Confirm::ResetHome, 1_000);
         assert_eq!(fx, vec![Effect::RemoveHome], "the file is taken away");
         assert_eq!(app.state.home, crate::rechome::Rechome::of(&crate::rechome::HOME_ENTRIES));
+    }
+
+    #[test]
+    fn the_settings_are_put_back_once_the_card_is_answered() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Settings, W, H, PPD);
+        let frame = app.frame(&f, &i);
+        assert!(
+            frame.hits.iter().any(|h| h.action == Action::AskRestoreSettings),
+            "the foot of the settings page offers it, under the about rows"
+        );
+        tap(&mut app, &f, &i, Action::AskRestoreSettings);
+        assert!(app.sheet.is_some(), "a card asks for a word over the page");
+        let fx = app.act(Action::RestoreSettings, 1_000);
+        assert_eq!(fx, vec![Effect::RestoreSettings], "and the runtime puts them back");
     }
 }

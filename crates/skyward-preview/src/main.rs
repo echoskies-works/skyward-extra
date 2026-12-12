@@ -1728,7 +1728,7 @@ fn main() -> Result<()> {
     // The panel mid-gesture, to set beside recordings of the same moves.
     // The moments: what the panel shows part way through a move, so a
     // recording of the same move can be set beside it.
-    let moments: [Moment; 48] = [
+    let moments: [Moment; 50] = [
         // A page pulled off the screen by its foot, the desktop come in
         // under it, and the page folding back into its icon. Two runs:
         //
@@ -1981,6 +1981,17 @@ fn main() -> Result<()> {
             let _ = app.key_up(Key::VolumeUp, 1010);
             app.state.muted = true;
             1100
+        }),
+        // The card the foot of the settings page asks with: every choice
+        // above it goes back to the one a recovery starts with, the two
+        // wallpapers with them, and the language stays as it is.
+        ("04g-settings-restore-light", Screen::Settings, false, &|app, _| {
+            let _ = app.ask(Action::AskRestoreSettings, 600);
+            900
+        }),
+        ("04g-settings-restore-dark", Screen::Settings, true, &|app, _| {
+            let _ = app.ask(Action::AskRestoreSettings, 600);
+            900
         }),
     ];
     // Each moment is drawn on its own, and one that breaks the page while

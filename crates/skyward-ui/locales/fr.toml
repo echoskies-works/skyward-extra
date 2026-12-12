@@ -639,6 +639,8 @@ file_transfer_note = "Si cette option est activée, un ordinateur peut gérer le
 debugging = "Débogage"
 about = "À propos"
 volume_keys = "Volume keys move the light"  # swex
+restore = "Restore initial settings"  # swex
+restore_ask = "The theme, brightness, sounds and times go back to how they start, and both wallpapers go back to the first one there is. The language stays as it is."  # swex
 
 [reboot]
 to = "Redémarrer vers"

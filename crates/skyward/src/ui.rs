@@ -2778,6 +2778,32 @@ impl Pages<'_> {
                     self.app.report(&format!("{e:#}"), now);
                 }
             }
+            // Everything a recovery starts with, put back the moment the
+            // card's key is touched. The language is not among them: a page
+            // that changed tongue under the finger would be a page the
+            // person who asked for this could not read back.
+            //
+            // The wallpapers are cleared rather than set, so that each place
+            // falls back to the first name the ramdisk writes — the picture
+            // a phone that never chose one shows. `Settings::default()`
+            // names none, and `apply` leaves an empty key alone so that an
+            // older file does not blank the screen.
+            Effect::RestoreSettings => {
+                skyward_ui::settings::Settings::default().apply(&mut self.app.state);
+                self.app.state.desk_wallpaper.clear();
+                self.app.state.lock_wallpaper.clear();
+                for desk in [true, false] {
+                    let key = self.app.state.wallpaper_key(desk).to_string();
+                    match wallpaper(&key) {
+                        Some(picture) if desk => self.app.set_wallpaper(picture),
+                        Some(picture) => self.app.set_lock_wallpaper(picture),
+                        None => {
+                            let _ = skyward_sys::kmsg(&format!("wallpaper {key} is not shown: no picture was read"));
+                        }
+                    }
+                }
+                self.app.refresh();
+            }
             Effect::Wallpaper { desk, key } => {
                 if let Some(picture) = wallpaper(&key) {
                     if desk {

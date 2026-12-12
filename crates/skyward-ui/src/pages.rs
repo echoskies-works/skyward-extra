@@ -2633,7 +2633,11 @@ pub fn settings(cx: &Ctx) -> Frame {
     }
     let about = widgets::list(&mut c, t, f, y, &rows);
     out.extend(hits(&about.rows, &opens));
-    Frame::new(t, fit(c, t, about.bottom), out, l.pick(texts::page::SETTINGS), top)
+    // Last of all, in the colour that says a key undoes things: it puts back
+    // every choice the pages above it keep.
+    let back = widgets::list(&mut c, t, f, about.bottom + t.m.card_gap, &[Row::new(l.pick(texts::settings::RESTORE)).tint(t.pal.danger)]);
+    out.extend(hits(&back.rows, &[Action::AskRestoreSettings]));
+    Frame::new(t, fit(c, t, back.bottom), out, l.pick(texts::page::SETTINGS), top)
 }
 
 /// What the settings page says beside its Skyward update entry: an update

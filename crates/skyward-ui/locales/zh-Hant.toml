@@ -629,6 +629,8 @@ file_transfer_note = "開啟後，可在電腦上管理內部儲存空間中的�
 debugging = "偵錯"
 about = "關於"
 volume_keys = "音量鍵用作游標"  # swex
+restore = "恢復初始設定"  # swex
+restore_ask = "主題、亮度、聲音與時間等設定都會回到初始狀態，桌面與鎖屏壁紙也會換回預設的那張。語言保持不變。"  # swex
 
 [reboot]
 to = "重新啟動到"

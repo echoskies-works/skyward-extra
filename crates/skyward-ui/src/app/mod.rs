@@ -479,6 +479,11 @@ pub enum Action {
     /// Ask to put the home page's arrangement back as the code makes it; a
     /// card asks for a word, and its key does it.
     AskResetHome,
+    /// Ask to put the settings back as the code makes them; a card asks for
+    /// a word, and its key does it.
+    AskRestoreSettings,
+    /// Put the settings back, the card answered.
+    RestoreSettings,
     /// How to go on when a name is taken where an entry goes.
     Resolve(ClashChoice),
     /// Stop giving the data partition's files their labels.
@@ -602,6 +607,10 @@ pub enum Effect {
     /// Take the home page's arrangement file away, so the page starts
     /// afresh from what the code lists.
     RemoveHome,
+    /// Put the settings back as the code makes them: the pages show the
+    /// ones a recovery starts with, the wallpapers go back to the first the
+    /// ramdisk names, and the file follows. The language stays as it is.
+    RestoreSettings,
     /// Read the wallpaper named `key` from the ramdisk and draw the desk
     /// with it, or the lock when `desk` is false. The picture is the
     /// runtime's to decode, so the pages only carry the name.
