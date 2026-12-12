@@ -1484,6 +1484,9 @@ warmth = "温度"
 warmth_unit = "℃"
 end = "終了"
 cannot_end = "アプリはまだ終了できません"
+line_memory = "{state} - メモリ {share}% 使用"
+nothing_running = "実行中のアプリはありません。デスクトップから開いてください。"
+opened_note = "今回開いたアプリがここに並びます。\n終了すると状態が消え、次に開いたときに読み込み直します。"
 
 [music]
 # The player's two faces, its four filters and what an empty one says.
@@ -1527,7 +1530,7 @@ timer_done_says = "{minutes} 分のタイマーが終了しました"
 sound_row = "タイマー終了音"
 ticking_row = "時計の動作音"
 background_row = "バックグラウンドでも時計の音を鳴らす"
-timer_sound_default = "恋愛裁判"
+timer_sound_default = "Love Trial"
 
 [font_license]
 # The About page's wordmark, and the license it comes under.

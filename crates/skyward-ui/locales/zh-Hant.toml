@@ -1484,6 +1484,9 @@ warmth = "溫度"
 warmth_unit = "℃"
 end = "結束"
 cannot_end = "還不能結束應用"
+line_memory = "{state} - 已用 {share}% 記憶體"
+nothing_running = "沒有執行中的應用。可以從桌面開啟。"
+opened_note = "這裡列出了這次開啟過的應用。\n結束會清掉它的狀態，下次開啟時重新載入。"
 
 [music]
 # The player's two faces, its four filters and what an empty one says.
@@ -1527,7 +1530,7 @@ timer_done_says = "時長為{minutes}分鐘的計時已結束"
 sound_row = "計時結束聲音"
 ticking_row = "鐘錶運作音效"
 background_row = "背景仍播放鐘錶運作聲音"
-timer_sound_default = "戀愛裁判"
+timer_sound_default = "Love Trial"
 
 [font_license]
 # The About page's wordmark, and the license it comes under.

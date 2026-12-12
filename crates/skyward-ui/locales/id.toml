@@ -1484,6 +1484,9 @@ warmth = "Warmth"
 warmth_unit = "°C"
 end = "End"
 cannot_end = "Apps cannot be ended yet"
+line_memory = "{state} - {share}% of memory"
+nothing_running = "Nothing is running. Open something from the desktop."
+opened_note = "The apps opened this time are listed here.\nEnding one clears its state; it loads afresh next time."
 
 [music]
 # The player's two faces, its four filters and what an empty one says.

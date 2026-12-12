@@ -78,11 +78,7 @@ impl Task {
     pub fn line(&self, l: Lang) -> String {
         let state = self.state.words(l);
         match self.memory {
-            Some(share) => match l {
-                Lang::Hans => format!("{state} - 已用 {share}% 内存"),
-                Lang::Hant => format!("{state} - 已用 {share}% 記憶體"),
-                _ => format!("{state} - {share}% of memory"),
-            },
+            Some(share) => crate::texts::tasks::line_memory(l, state, share),
             None => state.to_string(),
         }
     }

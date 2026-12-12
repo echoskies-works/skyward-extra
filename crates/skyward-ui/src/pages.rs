@@ -800,13 +800,10 @@ fn process_face(c: &mut Canvas, cx: &Ctx, top: f32, out: &mut Vec<Hit>) -> f32 {
     // comes from: the words stand here either way rather than the page going
     // blank with a line across its middle. Each sentence is wrapped on its
     // own, so a line breaks between them rather than inside a word.
-    let says = match (cx.tasks.is_empty(), l) {
-        (true, Lang::Hans) => "没有运行中的应用。可以从桌面打开。",
-        (true, Lang::Hant) => "沒有執行中的應用。可以從桌面開啟。",
-        (true, _) => "Nothing is running. Open something from the desktop.",
-        (false, Lang::Hans) => "这里列出了这次打开过的应用。\n结束会清掉它的状态，下次打开时重新加载。",
-        (false, Lang::Hant) => "這裡列出了這次開啟過的應用。\n結束會清掉它的狀態，下次開啟時重新載入。",
-        (false, _) => "The apps opened this time are listed here.\nEnding one clears its state; it loads afresh next time.",
+    let says = if cx.tasks.is_empty() {
+        l.pick(crate::texts::tasks::NOTHING_RUNNING)
+    } else {
+        l.pick(crate::texts::tasks::OPENED_NOTE)
     };
     let x = m.margin + m.inner;
     let mut y = top;

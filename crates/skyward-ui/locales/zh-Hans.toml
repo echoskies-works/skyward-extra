@@ -1484,6 +1484,9 @@ warmth = "温度"
 warmth_unit = "℃"
 end = "结束"
 cannot_end = "还不能结束应用"
+line_memory = "{state} - 已用 {share}% 内存"
+nothing_running = "没有运行中的应用。可以从桌面打开。"
+opened_note = "这里列出了这次打开过的应用。\n结束会清掉它的状态，下次打开时重新加载。"
 
 [music]
 # The player's two faces, its four filters and what an empty one says.
