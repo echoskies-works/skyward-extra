@@ -1797,6 +1797,37 @@ fn draw_text_field(c: &mut Canvas, t: &Theme, f: &Fonts, x0: f32, top: f32, text
     at
 }
 
+/// A text field drawn in `rect`: its fill, the words in `text` and, while
+/// there are none, `hint` standing in their place in the grey a placeholder
+/// wears. The cursor is drawn where the words end, and stands still — a card
+/// is drawn whole whenever it is asked for, and the blink a page's field has
+/// would take the page's own caret machinery for little gain.
+///
+/// The words too long for the field keep their end: what is being typed is
+/// at the end, and a name is read from there.
+#[allow(clippy::too_many_arguments)]
+pub fn field_in(c: &mut Canvas, t: &Theme, f: &Fonts, rect: Rect, radius: f32, fill: Rgba, text: &str, hint: &str) -> Rect {
+    let m = &t.m;
+    c.fill_round_rect(rect.x, rect.y, rect.w, rect.h, radius, fill);
+    let (x, room) = (rect.x + m.inner, rect.w - m.inner * 2.0 - m.dp(4.0));
+    let px = m.row_title_px;
+    let mut shown = text;
+    while c.text_width(&f.heading, shown, px) > room {
+        let mut rest = shown.chars();
+        rest.next();
+        shown = rest.as_str();
+    }
+    let cy = rect.y + rect.h / 2.0;
+    let at = cursor(t, f, x + c.text_width(&f.heading, shown, px), cy, px);
+    c.fill_round_rect(at.x, at.y, at.w, at.h, m.dp(CARET_RADIUS_DP), t.pal.accent);
+    if text.is_empty() && !hint.is_empty() {
+        c.text_vc(&f.heading, hint, x, cy, px, t.pal.subtitle, None);
+    } else {
+        c.text_vc(&f.heading, shown, x, cy, px, t.pal.text, None);
+    }
+    at
+}
+
 /// A full-width button in the accent colour (capped at 420 dp and centred on
 /// wide screens), for a page's one action that destroys nothing. Returns its rect.
 pub fn button(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, label: &str) -> Rect {

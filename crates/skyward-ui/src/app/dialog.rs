@@ -35,6 +35,12 @@ const KEYS_NO_BODY: f32 = 72.0;
 const BTN_BOTTOM: f32 = 25.5;
 /// The gap between whole rows of keys.
 const BTN_ROW_GAP: f32 = 12.0;
+/// How far the line a card asks for words stands above the keys below it.
+const FIELD_GAP: f32 = 12.0;
+/// How far a card that asks for words stands off the keyboard it brings up:
+/// the stock card's own foot would leave a band of dark page between the
+/// two, which reads as a gap in the card rather than as the panel's edge.
+const KEYBOARD_FOOT: f32 = 9.0;
 /// The ring the keys put round the one the volume keys are on: the light
 /// the pages shine is a wash, but a key is too small for one to be seen
 /// under its word, so here the light is its edge.
@@ -64,13 +70,16 @@ pub(super) type SheetRows = Vec<Vec<(Text, Action)>>;
 pub(super) struct SheetGeom {
     pub card: Rect,
     pub lines: Vec<String>,
+    /// The line a card that asks for words holds, under its title; none on a
+    /// card that only says something.
+    pub field: Option<Rect>,
     pub rows: Vec<Vec<Rect>>,
 }
 
 /// Lay out a card for `body` and `rows`, shared by the dark sheet and the
 /// soft power menu so the two read the same. `out` is only used to measure
 /// words; a pixel-sized canvas answers the same as the panel's own.
-pub(super) fn sheet_geom(t: &Theme, f: &Fonts, body: &str, rows: &SheetRows) -> SheetGeom {
+pub(super) fn sheet_geom(t: &Theme, f: &Fonts, body: &str, rows: &SheetRows, field: bool) -> SheetGeom {
     let m = &t.m;
     let w = m.w as f32 - 2.0 * m.dp(SIDE);
     let x = m.dp(SIDE);
@@ -81,13 +90,23 @@ pub(super) fn sheet_geom(t: &Theme, f: &Fonts, body: &str, rows: &SheetRows) -> 
     } else {
         m.dp(BODY_CY + (lines.len() - 1) as f32 * LINE + BODY_TO_KEYS)
     };
+    // A card that asks for a word holds the line under its title: the keys'
+    // own width and height, so the two read as one column. It brings the
+    // panel's keyboard up with it, and stands clear of it rather than on it.
+    let asked = if field { m.dp(SHEET_KEY_H) + m.dp(FIELD_GAP) } else { 0.0 };
     let count = rows.len().max(1);
     let keys_h = count as f32 * m.dp(SHEET_KEY_H) + (count as f32 - 1.0) * m.dp(BTN_ROW_GAP);
-    let h = keys_top + keys_h + m.dp(BTN_BOTTOM);
-    let y = m.h as f32 - m.dp(FOOT) - h;
+    let h = keys_top + asked + keys_h + m.dp(BTN_BOTTOM);
+    let (kb, foot) = if field {
+        (crate::widgets::keyboard_height(t), m.dp(KEYBOARD_FOOT))
+    } else {
+        (0.0, m.dp(FOOT))
+    };
+    let y = m.h as f32 - kb - foot - h;
     let inner = w - 2.0 * m.dp(SHEET_KEY_PAD);
+    let line = field.then(|| Rect::new(x + m.dp(SHEET_KEY_PAD), y + keys_top, inner, m.dp(SHEET_KEY_H)));
     let rects = rows.iter().enumerate().map(|(ri, row)| {
-        let ry = y + keys_top + ri as f32 * (m.dp(SHEET_KEY_H) + m.dp(BTN_ROW_GAP));
+        let ry = y + keys_top + asked + ri as f32 * (m.dp(SHEET_KEY_H) + m.dp(BTN_ROW_GAP));
         if row.len() >= 2 {
             let each = (inner - m.dp(SHEET_KEY_BETWEEN)) / 2.0;
             vec![
@@ -98,7 +117,7 @@ pub(super) fn sheet_geom(t: &Theme, f: &Fonts, body: &str, rows: &SheetRows) -> 
             vec![Rect::new(x + m.dp(SHEET_KEY_PAD), ry, inner, m.dp(SHEET_KEY_H))]
         }
     }).collect();
-    SheetGeom { card: Rect::new(x, y, w, h), lines, rows: rects }
+    SheetGeom { card: Rect::new(x, y, w, h), lines, field: line, rows: rects }
 }
 
 /// Draw the card, its words and its keys at `off` below their resting place.
@@ -152,8 +171,9 @@ pub(super) fn sheet_off(t: &Theme, shown: f32) -> f32 {
 }
 
 /// The action of the key under (x, y), if any, on a card shown by `shown`.
-pub(super) fn sheet_hit(t: &Theme, f: &Fonts, rows: &SheetRows, body: &str, shown: f32, x: f32, y: f32) -> Option<Action> {
-    let geom = sheet_geom(t, f, body, rows);
+#[allow(clippy::too_many_arguments)]
+pub(super) fn sheet_hit(t: &Theme, f: &Fonts, rows: &SheetRows, body: &str, field: bool, shown: f32, x: f32, y: f32) -> Option<Action> {
+    let geom = sheet_geom(t, f, body, rows, field);
     let off = sheet_off(t, shown);
     for (rects, labels) in geom.rows.iter().zip(rows.iter()) {
         for (rect, (_, action)) in rects.iter().zip(labels.iter()) {
@@ -165,6 +185,16 @@ pub(super) fn sheet_hit(t: &Theme, f: &Fonts, rows: &SheetRows, body: &str, show
     None
 }
 
+/// The words a card takes, where it asks for some: what has been typed, the
+/// hint that stands in its place while there are none — a card that asks for
+/// a name says what the name would be by itself — and what its return key
+/// says it does.
+pub(super) struct SheetField {
+    pub(super) text: String,
+    pub(super) hint: Text,
+    pub(super) enter: Text,
+}
+
 /// One ordinary sheet: what it says, the keys it offers and when it came up.
 /// `closing` is set when a key is pressed; the sheet stays until it has
 /// fallen back to the foot, so the page behind comes up with it.
@@ -172,6 +202,8 @@ pub(super) struct Sheet {
     pub(super) title: Text,
     pub(super) body: String,
     pub(super) rows: SheetRows,
+    /// The line of words the card takes, on a card that asks for one.
+    pub(super) field: Option<SheetField>,
     /// The key the volume keys are on, once they have been pressed. None
     /// while the card is the finger's: a light on it before anyone asked
     /// for one reads as a key already chosen.
@@ -182,7 +214,14 @@ pub(super) struct Sheet {
 
 impl Sheet {
     pub(super) fn new(title: Text, body: String, rows: SheetRows, now: u64) -> Self {
-        Self { title, body, rows, chosen: None, since: now, closing: None }
+        Self { title, body, rows, field: None, chosen: None, since: now, closing: None }
+    }
+
+    /// A card that asks for words: no body, a line for them, and the keys
+    /// that answer it. The keyboard comes up with the card, so the two move
+    /// as one and nothing has to jump when a finger reaches the line.
+    pub(super) fn asking(title: Text, rows: SheetRows, field: SheetField, now: u64) -> Self {
+        Self { title, body: String::new(), rows, field: Some(field), chosen: None, since: now, closing: None }
     }
 
     /// How many keys the card offers, a row at a time.
@@ -212,7 +251,21 @@ impl Sheet {
 
     /// The word a key answers, or none when the touch is off a key.
     fn touched(&self, t: &Theme, f: &Fonts, x: f32, y: f32, shown: f32) -> Option<Action> {
-        sheet_hit(t, f, &self.rows, &self.body, shown, x, y)
+        sheet_hit(t, f, &self.rows, &self.body, self.field.is_some(), shown, x, y)
+    }
+
+    /// The keyboard's key under (x, y), where the card brings one up. It
+    /// stands where the panel's keyboard always stands — the card is what
+    /// moves, never the keys — so it is measured from the panel's foot, not
+    /// from the card's own place.
+    fn keyboard_at(&self, t: &Theme, f: &Fonts, lang: crate::lang::Lang, layer: crate::widgets::Layer, x: f32, y: f32) -> Option<Action> {
+        let field = self.field.as_ref()?;
+        let top = t.m.h as f32 - crate::widgets::keyboard_height(t);
+        // A pixel of canvas, to measure the keys' words by: the same answer
+        // as the panel's own, and nothing is kept of it.
+        let mut probe = Canvas::new(1, 1);
+        let keys = crate::widgets::keyboard(&mut probe, t, f, lang, top, layer, None, lang.pick(field.enter));
+        keys.into_iter().find(|(rect, _)| rect.contains(x, y)).map(|(_, cap)| Action::Type(cap))
     }
 }
 
@@ -242,6 +295,13 @@ impl App {
         let Touch::Down(x, y) = ev else { return Vec::new() };
         let t = self.theme();
         let shown = self.sheet.as_ref().map_or(0.0, |s| s.shown(now));
+        // A card that asks for words keeps the panel's keyboard under it: a
+        // finger on a key types into the line and leaves the card standing,
+        // where a finger on one of the card's own keys answers and puts it
+        // away.
+        if let Some(action) = self.sheet.as_ref().and_then(|s| s.keyboard_at(&t, f, self.state.lang, self.state.layer, x, y)) {
+            return self.act(action, now);
+        }
         let Some(action) = self.sheet.as_ref().and_then(|s| s.touched(&t, f, x, y, shown)) else {
             return Vec::new();
         };
@@ -312,10 +372,21 @@ impl App {
         if self.power_exit.is_none() {
             out.dim(1.0 - (1.0 - DIM) * shown);
         }
-        let geom = sheet_geom(&t, f, &sheet.body, &sheet.rows);
+        let geom = sheet_geom(&t, f, &sheet.body, &sheet.rows, sheet.field.is_some());
         let off = sheet_off(&t, shown);
         let chosen = sheet.chosen;
         paint_sheet(out, &t, f, lang, sheet.title, &sheet.rows, &geom, off, chosen);
+        // The line the card asks for, and the keyboard it brought up with
+        // it. The keys are drawn after the card, so a card on its way up
+        // comes from behind them rather than over them.
+        if let Some(field) = &sheet.field {
+            let rect = geom.field.expect("a card that asks for words holds a line for them");
+            let at = Rect::new(rect.x, rect.y + off, rect.w, rect.h);
+            let radius = t.m.dp(SHEET_KEY_RADIUS);
+            crate::widgets::field_in(out, &t, f, at, radius, t.pal.track, &field.text, lang.pick(field.hint));
+            let top = t.m.h as f32 - crate::widgets::keyboard_height(&t);
+            crate::widgets::keyboard(out, &t, f, lang, top, self.state.layer, self.state.key_held(), lang.pick(field.enter));
+        }
     }
 
     /// When the card has reached the foot again it is gone and the page is
@@ -341,7 +412,7 @@ mod tests {
 
     fn geom(app: &App, t: &Theme, f: &Fonts) -> SheetGeom {
         let s = app.sheet.as_ref().unwrap();
-        sheet_geom(t, f, &s.body, &s.rows)
+        sheet_geom(t, f, &s.body, &s.rows, s.field.is_some())
     }
 
     /// At its place the card sits near the foot with a margin at either

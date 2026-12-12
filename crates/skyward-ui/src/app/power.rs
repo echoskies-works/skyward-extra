@@ -502,7 +502,7 @@ mod tests {
         index: usize,
     ) -> (f32, f32) {
         let t = app.theme();
-        let geom = dialog::sheet_geom(&t, f, body, rows);
+        let geom = dialog::sheet_geom(&t, f, body, rows, false);
         let off = dialog::sheet_off(&t, 1.0);
         let (rect, _) = geom
             .rows
@@ -729,7 +729,7 @@ mod tests {
         // The card's place on its way down — early enough that it is still on
         // the panel, which the fall clears in its first few frames — and the
         // page's own corner, clear of it.
-        let geom = dialog::sheet_geom(&t, &f, &body, &rows);
+        let geom = dialog::sheet_geom(&t, &f, &body, &rows, false);
         let early = at + 40;
         let off = dialog::sheet_off(&t, dialog::shown_sheet(at, Some(at), early));
         let (card_x, card_y) = (

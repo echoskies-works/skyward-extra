@@ -1728,7 +1728,7 @@ fn main() -> Result<()> {
     // The panel mid-gesture, to set beside recordings of the same moves.
     // The moments: what the panel shows part way through a move, so a
     // recording of the same move can be set beside it.
-    let moments: [Moment; 50] = [
+    let moments: [Moment; 52] = [
         // A page pulled off the screen by its foot, the desktop come in
         // under it, and the page folding back into its icon. Two runs:
         //
@@ -1991,6 +1991,17 @@ fn main() -> Result<()> {
         }),
         ("04g-settings-restore-dark", Screen::Settings, true, &|app, _| {
             let _ = app.ask(Action::AskRestoreSettings, 600);
+            900
+        }),
+        // The card that takes the home page's title: the line is empty
+        // where the page goes by the name the code gives it, and the hint
+        // in it says that name. The keyboard comes up with the card.
+        ("04h-arrange-title-light", Screen::HomeArrange, false, &|app, _| {
+            let _ = app.ask(Action::AskHomeTitle, 600);
+            900
+        }),
+        ("04h-arrange-title-dark", Screen::HomeArrange, true, &|app, _| {
+            let _ = app.ask(Action::AskHomeTitle, 600);
             900
         }),
     ];

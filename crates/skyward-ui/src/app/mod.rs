@@ -479,6 +479,11 @@ pub enum Action {
     /// Ask to put the home page's arrangement back as the code makes it; a
     /// card asks for a word, and its key does it.
     AskResetHome,
+    /// Ask for the home page's title, in a card that takes the words
+    /// themselves.
+    AskHomeTitle,
+    /// The title typed, the card answered.
+    SetHomeTitle,
     /// Ask to put the settings back as the code makes them; a card asks for
     /// a word, and its key does it.
     AskRestoreSettings,

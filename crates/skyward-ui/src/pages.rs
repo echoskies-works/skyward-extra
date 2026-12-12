@@ -4226,13 +4226,13 @@ pub fn home_arrange(cx: &Ctx) -> Frame {
     let mut c = long_page(cx);
     let mut out = Vec::new();
     let top = t.m.content_top;
-    // The title, drawn as a settings row. The sheet that changes it is not
-    // built yet, so the row takes the press and says nothing.
+    // The title, drawn as a settings row; a press brings up the card that
+    // takes the words for it.
     let title = if s.home.title.is_empty() { l.pick(HOME_TITLE) } else { s.home.title.as_str() };
     let head = widgets::list(&mut c, t, f, top, &[
         Row::new(l.pick(texts::arrange::TITLE)).trail(Trail::Value(title)),
     ]);
-    out.push(Hit { rect: head.rows[0], action: Action::Idle });
+    out.push(Hit { rect: head.rows[0], action: Action::AskHomeTitle });
     // Whether the name goes with the phone onto its desktop: a card of its
     // own under the title, holding no icon — the title is the only thing
     // it is about, and the word under it says what leaving it off does.

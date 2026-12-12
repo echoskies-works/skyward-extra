@@ -5,7 +5,8 @@ use super::*;
 
 impl App {
     /// Carry out a tapped control.
-    pub(super) fn act(&mut self, action: Action, now: u64) -> Vec<Effect> {        let l = self.state.lang;
+    pub(super) fn act(&mut self, action: Action, now: u64) -> Vec<Effect> {
+        let l = self.state.lang;
         match action {
             Action::Open(s) => {
                 if s == Screen::Search && self.screen() == Screen::Home && !self.split_active() {
@@ -352,6 +353,34 @@ impl App {
                     (texts::arrange::RESET, Action::Confirm(Confirm::ResetHome)),
                 ]];
                 self.show_sheet(texts::arrange::RESET, body, rows, now);
+            }
+            // The page's title, asked for in a card that takes the words
+            // themselves. The line comes filled with the title the page goes
+            // by, and empty where it goes by the one the code gives it: what
+            // the hint says is the name it would have without one.
+            Action::AskHomeTitle => {
+                let field = dialog::SheetField {
+                    text: self.state.home.title.clone(),
+                    hint: crate::pages::HOME_TITLE,
+                    enter: texts::common::OK,
+                };
+                let rows = vec![vec![
+                    (texts::common::CANCEL, Action::SheetCancel),
+                    (texts::common::OK, Action::SetHomeTitle),
+                ]];
+                self.sheet = Some(dialog::Sheet::asking(texts::arrange::TITLE, rows, field, now));
+                self.dirty = true;
+                self.stir(now);
+            }
+            // The words typed are the title, and the page is kept as it now
+            // stands: empty is the one the code names, which is what the
+            // page read before anyone typed in it.
+            Action::SetHomeTitle => {
+                let typed = self.sheet.as_ref().and_then(|s| s.field.as_ref()).map_or_else(String::new, |f| f.text.trim().to_string());
+                self.state.home.title = typed;
+                self.close_sheet(now);
+                self.refresh();
+                return vec![Effect::SaveHome];
             }
             // Putting the settings back asks the same way: nothing changes
             // until the card's key is touched, and the one beside it leaves
@@ -889,6 +918,11 @@ impl App {
 
     /// The text the keyboard types into on this page.
     fn typing(&mut self) -> &mut String {
+        // A card that asks for words takes them first: it stands over the
+        // page, and the page's own field is not the one being typed into.
+        if self.sheet.as_ref().is_some_and(|s| s.field.is_some()) {
+            return &mut self.sheet.as_mut().and_then(|s| s.field.as_mut()).expect("checked above").text;
+        }
         match self.screen() {
             Screen::Search => &mut self.state.search,
             Screen::Decrypt => &mut self.state.code,
@@ -930,6 +964,11 @@ impl App {
                 self.state.layer = if self.state.layer == Layer::Shifted { Layer::Letters } else { Layer::Shifted };
             }
             Cap::Show(layer) => self.state.layer = layer,
+            // A card that asks for words takes the return key as its own
+            // key: the words are done, and the card does what it says.
+            Cap::Enter if self.sheet.as_ref().is_some_and(|s| s.field.is_some()) => {
+                return self.act(Action::SetHomeTitle, now);
+            }
             Cap::Enter => match self.screen() {
                 Screen::Search => {
                     if let Some(first) = search::find_on(&self.state.search, l, |screen| self.state.offers(screen)).first() {
@@ -1466,6 +1505,33 @@ mod tests {
         let fx = app.confirmed(Confirm::ResetHome, 1_000);
         assert_eq!(fx, vec![Effect::RemoveHome], "the file is taken away");
         assert_eq!(app.state.home, crate::rechome::Rechome::of(&crate::rechome::HOME_ENTRIES));
+    }
+
+    #[test]
+    fn the_title_is_taken_in_a_card_that_asks_for_the_words() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::HomeArrange, W, H, PPD);
+        tap(&mut app, &f, &i, Action::AskHomeTitle);
+        let sheet = app.sheet.as_ref().expect("a card asks for the title");
+        let field = sheet.field.as_ref().expect("and takes the words in it");
+        assert_eq!(field.text, "", "empty where the page goes by the name the code gives it");
+        let fx = app.act(Action::SetHomeTitle, 1_000);
+        assert_eq!(fx, vec![Effect::SaveHome], "the page is kept as it now stands");
+        assert_eq!(app.state.home.title, "", "and an empty line is that name again");
+    }
+
+    #[test]
+    fn the_words_typed_into_the_card_are_the_title() {
+        let mut app = App::new(Screen::HomeArrange, W, H, PPD);
+        app.act(Action::AskHomeTitle, 0);
+        for ch in "Toolbox".chars() {
+            app.act(Action::Type(Cap::Char(ch)), 10);
+        }
+        // The card's own key and the return key do the same thing.
+        let fx = app.act(Action::Type(Cap::Enter), 20);
+        assert_eq!(fx, vec![Effect::SaveHome]);
+        assert_eq!(app.state.home.title, "Toolbox");
+        assert!(app.sheet.as_ref().is_some_and(|s| s.closing.is_some()), "and the card is on its way out");
     }
 
     #[test]
