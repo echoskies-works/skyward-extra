@@ -6,7 +6,6 @@
 //! make such a folder, so one gone is not made again.
 
 use anyhow::{bail, ensure, Context, Result};
-use serde::{Deserialize, Serialize};
 use skyward_files::Cancelled;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
@@ -92,8 +91,11 @@ pub enum Others {
     Kept,
 }
 
-/// Why an entry did not read as its folder was archived.
-use crate::{among, Unread, Why};
+// Why an entry did not read as its folder was archived: `Unread`, and
+// `Why` under it, are the crate's own, as a manifest reads them with no
+// archive made; `among` is where they are read back. They are had here
+// too, so that the pages and the backup go on naming them by the archive.
+pub use crate::{among, Unread, Why};
 
 impl Unread {
     fn new(rel: &Path, e: &anyhow::Error) -> Unread {
@@ -121,8 +123,6 @@ fn no_key(e: &io::Error) -> bool {
 fn no_key(_: &io::Error) -> bool {
     false
 }
-
-/// Whether `rel`, from a folder, is one of `unread` or inside one.
 
 /// The key the entries of the folder at `path` are encrypted with, and
 /// whether a key of its own begins there, `above` being its folder's: for a

@@ -14,6 +14,10 @@ use std::io::{ErrorKind, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
+/// /metadata, which every phone here has, and the folder of the recovery's
+/// own in it.
+const METADATA: &str = "/metadata";
+const FOLDER: &str = "/metadata/skyward";
 /// The settings file.
 const FILE: &str = "/metadata/skyward/settings.json";
 /// The networks joined. Their passwords are in it, so it is root's alone
@@ -25,15 +29,8 @@ const NETWORKS_MODE: u32 = 0o600;
 /// cannot be read, as with /metadata damaged, so why goes to the kernel
 /// log.
 pub fn read() -> Result<Kept> {
-    match crate::stored::read(FILE) {
-        Ok(Some(text)) => match Settings::read(&text) {
-            Ok(settings) => Ok(Kept::Settings(Box::new(settings))),
-            Err(e) => {
-                skyward_sys::kmsg(&format!("{FILE} does not read as settings, and is written afresh: {e:#}"))?;
-                Ok(Kept::Nothing)
-            }
-        },
-        Ok(None) => Ok(Kept::Nothing),
+    match with_metadata(read_file) {
+        Ok(kept) => Ok(kept),
         Err(e) => {
             skyward_sys::kmsg(&format!("the settings were not read: {e:#}"))?;
             Ok(Kept::Unreadable)

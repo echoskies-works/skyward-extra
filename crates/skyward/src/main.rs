@@ -33,7 +33,11 @@ mod readings;
 mod rechome;
 #[cfg(target_os = "android")]
 mod relabel;
-#[cfg(any(target_os = "android", test))]
+// A reset walks the data partition as a phone holds it, so its tests run
+// where such a folder can be made: on the phone, or where the paths keep
+// their `/`. On a machine whose own separator is `\` the module is not
+// built at all — nothing there would call it.
+#[cfg(any(target_os = "android", all(test, unix)))]
 mod reset;
 #[cfg(target_os = "android")]
 mod secure;
