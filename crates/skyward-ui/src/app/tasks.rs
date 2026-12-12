@@ -155,9 +155,9 @@ mod tests {
         let f = fonts();
         let mut app = App::new(Screen::Tasks, W, H, PPD);
         let pull = |app: &mut App, from: f32, to: f32, now: u64| {
-            app.touch(Touch::Down(from, 600.0), &f, now);
-            app.touch(Touch::Move(to, 605.0), &f, now + 10);
-            app.touch(Touch::Up, &f, now + 20);
+            app.touch(Touch::Down(0, from, 600.0), &f, now);
+            app.touch(Touch::Move(0, to, 605.0), &f, now + 10);
+            app.touch(Touch::Up(0), &f, now + 20);
             // The faces follow the finger and settle once it lifts.
             app.tick(now + 10_000);
         };
@@ -257,7 +257,7 @@ mod tests {
             for j in (k + 1)..tab_rects.len() {
                 assert!(!overlap(tab_rects[k], tab_rects[j]), "word {k} and word {j} must not overlap");
             }
-            assert!(!overlap(tab_rects[k], button_rect(&app.theme())), "word {k} must stay clear of the gear");
+            assert!(!overlap(tab_rects[k], button_rect(&app.theme(), 0)), "word {k} must stay clear of the gear");
         }
     }
 }

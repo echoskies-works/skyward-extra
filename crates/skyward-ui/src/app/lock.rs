@@ -262,7 +262,7 @@ impl App {
     pub(super) fn lock_touch(&mut self, ev: Touch, now: u64) -> Vec<Effect> {
         let reach = self.h as f32;
         match ev {
-            Touch::Down(_, y) => {
+            Touch::Down(_, _, y) => {
                 // A measure of this finger alone: what it was doing before
                 // the lock came up is not part of this push.
                 self.tracker.clear();
@@ -274,7 +274,7 @@ impl App {
                     lock.slide = None;
                 }
             }
-            Touch::Move(_, y) => {
+            Touch::Move(_, _, y) => {
                 let Drag::Lock { from } = self.drag else { return Vec::new() };
                 // The finger's travel, kept the way every other drag keeps
                 // it: letting go then reads a flick by the same measure the
@@ -285,7 +285,7 @@ impl App {
                 lock.away = (from - y).clamp(0.0, reach);
                 self.dirty = true;
             }
-            Touch::Up => {
+            Touch::Up(_) => {
                 let Drag::Lock { .. } = self.drag else { return Vec::new() };
                 // The tracker reads y, which grows down the screen; up is the
                 // way the lock goes, so the sign turns over. It says whether
@@ -478,9 +478,9 @@ mod tests {
         app.wake(0);
         app.lock_now();
         assert!(app.locked(), "the panel lit onto the lock, and it stays on it");
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 700.0 - 800.0 * 0.30), &f, 0);
-        app.touch(Touch::Up, &f, 0);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 700.0 - 800.0 * 0.30), &f, 0);
+        app.touch(Touch::Up(0), &f, 0);
         app.tick(1_000);
         assert!(!app.locked(), "swiped past the mark, the lock goes away");
         assert_eq!(app.screen(), Screen::Desktop, "and the page under it is where it was");
@@ -493,9 +493,9 @@ mod tests {
         app.sleep(0);
         app.wake(0);
         app.lock_now();
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 700.0 - 800.0 * 0.08), &f, 0);
-        app.touch(Touch::Up, &f, 0);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 700.0 - 800.0 * 0.08), &f, 0);
+        app.touch(Touch::Up(0), &f, 0);
         app.tick(1_000);
         assert!(app.locked(), "let go short of the mark, the lock stays");
     }
@@ -581,8 +581,8 @@ mod tests {
         app.sleep(0);
         app.wake(0);
         app.lock_now();
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 500.0), &f, 16);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 500.0), &f, 16);
         let away = app.lock.as_ref().expect("the lock is up").away;
         assert_eq!(away, 200.0, "two hundred pixels of finger, two hundred of lock");
     }
@@ -599,9 +599,9 @@ mod tests {
         app.lock_now();
         // Eighty pixels in sixteen milliseconds: a tenth of the screen, well
         // short of the mark, but travelling at five thousand pixels a second.
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 620.0), &f, 16);
-        app.touch(Touch::Up, &f, 16);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 620.0), &f, 16);
+        app.touch(Touch::Up(0), &f, 16);
         app.tick(1_000);
         assert!(!app.locked(), "a flick means it, short of the mark or not");
     }
@@ -626,20 +626,20 @@ mod tests {
         app.lock_now();
         // A flick: eighty pixels in sixteen milliseconds, a tenth of the
         // screen, thrown at five thousand pixels a second.
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 620.0), &f, 16);
-        app.touch(Touch::Up, &f, 16);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 620.0), &f, 16);
+        app.touch(Touch::Up(0), &f, 16);
 
         let mut slow = App::new(Screen::Desktop, 400, 800, 2.0);
         slow.sleep(0);
         slow.wake(0);
         slow.lock_now();
         // A push of six hundred pixels, taken slowly and let go at rest.
-        slow.touch(Touch::Down(200.0, 780.0), &f, 0);
-        slow.touch(Touch::Move(200.0, 740.0), &f, 100);
-        slow.touch(Touch::Move(200.0, 620.0), &f, 200);
-        slow.touch(Touch::Move(200.0, 180.0), &f, 300);
-        slow.touch(Touch::Up, &f, 400);
+        slow.touch(Touch::Down(0, 200.0, 780.0), &f, 0);
+        slow.touch(Touch::Move(0, 200.0, 740.0), &f, 100);
+        slow.touch(Touch::Move(0, 200.0, 620.0), &f, 200);
+        slow.touch(Touch::Move(0, 200.0, 180.0), &f, 300);
+        slow.touch(Touch::Up(0), &f, 400);
 
         // A quarter of the way through the slide, whichever finger threw it.
         let quarter = (LOCK_AWAY * 1000.0) as u64 / 4;
@@ -662,10 +662,10 @@ mod tests {
         app.sleep(0);
         app.wake(0);
         app.lock_now();
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 620.0), &f, 16);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 620.0), &f, 16);
         // Held still for a fifth of a second before it let go.
-        app.touch(Touch::Up, &f, 216);
+        app.touch(Touch::Up(0), &f, 216);
         app.tick(1_000);
         assert!(app.locked(), "a still finger is not a flick");
     }
@@ -682,17 +682,17 @@ mod tests {
         let mut app = App::new(Screen::Home, 1440, 3200, 3.5);
         app.sleep(0);
         // A finger on the dark panel, which lights nothing.
-        app.touch(Touch::Down(700.0, 1600.0), &f, 100);
-        app.touch(Touch::Move(700.0, 1300.0), &f, 120);
-        app.touch(Touch::Up, &f, 140);
+        app.touch(Touch::Down(0, 700.0, 1600.0), &f, 100);
+        app.touch(Touch::Move(0, 700.0, 1300.0), &f, 120);
+        app.touch(Touch::Up(0), &f, 140);
         app.wake(200);
         app.lock_now();
         // Sixteen hundred pixels in sixteen milliseconds.
         unlock(&mut app, &f, 300);
         assert!(!app.locked(), "the lock is away, not left standing at the top");
         let (x, y) = spot(&mut app, &f, &i, Action::Open(Screen::Settings));
-        app.touch(Touch::Down(x, y), &f, 1400);
-        app.touch(Touch::Up, &f, 1400);
+        app.touch(Touch::Down(0, x, y), &f, 1400);
+        app.touch(Touch::Up(0), &f, 1400);
         assert_eq!(app.screen(), Screen::Settings, "and the page under it takes a finger");
     }
 
@@ -707,9 +707,9 @@ mod tests {
         app.sleep(0);
         app.wake(0);
         app.lock_now();
-        app.touch(Touch::Down(200.0, 700.0), &f, 0);
-        app.touch(Touch::Move(200.0, 700.0 - 800.0 * 0.30), &f, 0);
-        app.touch(Touch::Up, &f, 0);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 0);
+        app.touch(Touch::Move(0, 200.0, 700.0 - 800.0 * 0.30), &f, 0);
+        app.touch(Touch::Up(0), &f, 0);
         assert_eq!(app.deadline(0), Some(0), "the slide is carried a frame at a time");
         let _ = app.take_dirty();
         app.tick(8);

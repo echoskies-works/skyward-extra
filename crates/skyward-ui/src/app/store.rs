@@ -103,15 +103,15 @@ mod tests {
         let t = app.theme();
         let g = crate::widgets::foot_geom(&t, 3, 0.0);
         let (x, y) = g.cells[0].centre();
-        app.touch(Touch::Down(x, y), &f, 0);
-        app.touch(Touch::Move(x - 600.0, y + 4.0), &f, 10);
-        app.touch(Touch::Up, &f, 20);
+        app.touch(Touch::Down(0, x, y), &f, 0);
+        app.touch(Touch::Move(0, x - 600.0, y + 4.0), &f, 10);
+        app.touch(Touch::Up(0), &f, 20);
         app.tick(10_000);
         assert_eq!(app.state.store_face, StoreFace::Home, "the face stays where it was");
         // And a pull across the page itself still turns it.
-        app.touch(Touch::Down(700.0, 600.0), &f, 20_000);
-        app.touch(Touch::Move(100.0, 605.0), &f, 20_010);
-        app.touch(Touch::Up, &f, 20_020);
+        app.touch(Touch::Down(0, 700.0, 600.0), &f, 20_000);
+        app.touch(Touch::Move(0, 100.0, 605.0), &f, 20_010);
+        app.touch(Touch::Up(0), &f, 20_020);
         app.tick(30_000);
         assert_eq!(app.state.store_face, StoreFace::All, "a pull across the middle shows everything");
     }
@@ -124,9 +124,9 @@ mod tests {
         let f = fonts();
         let mut app = App::new(Screen::Store, W, H, PPD);
         let pull = |app: &mut App, from: f32, to: f32, now: u64| {
-            app.touch(Touch::Down(from, 600.0), &f, now);
-            app.touch(Touch::Move(to, 605.0), &f, now + 10);
-            app.touch(Touch::Up, &f, now + 20);
+            app.touch(Touch::Down(0, from, 600.0), &f, now);
+            app.touch(Touch::Move(0, to, 605.0), &f, now + 10);
+            app.touch(Touch::Up(0), &f, now + 20);
             // The faces follow the finger and settle once it lifts.
             app.tick(now + 10_000);
         };
@@ -172,8 +172,8 @@ mod tests {
         let mut still = Canvas::new(W, H);
         app.compose(&mut still, &f, &i, "12:00", "", 0);
         // A finger across the middle of the page, well past the slop.
-        app.touch(Touch::Down(700.0, 400.0), &f, 0);
-        app.touch(Touch::Move(400.0, 404.0), &f, 16);
+        app.touch(Touch::Down(0, 700.0, 400.0), &f, 0);
+        app.touch(Touch::Move(0, 400.0, 404.0), &f, 16);
         let mut moved = Canvas::new(W, H);
         app.compose(&mut moved, &f, &i, "12:00", "", 16);
 
@@ -213,7 +213,7 @@ mod tests {
             for j in (k + 1)..g.cells.len() {
                 assert!(!overlap(g.cells[k], g.cells[j]), "cell {k} and cell {j} must not overlap");
             }
-            assert!(!overlap(g.cells[k], button_rect(&t)), "cell {k} must stay clear of the gear");
+            assert!(!overlap(g.cells[k], button_rect(&t, 0)), "cell {k} must stay clear of the gear");
         }
         // The pill sits within the cell it marks, and within no other.
         assert!(g.pill.x >= g.cells[0].x && g.pill.x + g.pill.w <= g.cells[0].x + g.cells[0].w, "the pill marks one cell");
@@ -257,13 +257,13 @@ mod tests {
         let mut app = App::new(Screen::Store, W, H, PPD);
         let named = |app: &mut App| {
             let frame = app.frame(&f, &i);
-            (frame.title, frame.header)
+            (frame.title.to_string(), frame.header)
         };
-        assert_eq!(named(&mut app), ("Aether 商店", true), "the front carries the store's name");
+        assert_eq!(named(&mut app), ("Aether 商店".to_string(), true), "the front carries the store's name");
         tap_at(&mut app, &f, &i, Action::StoreFace(StoreFace::All), 1_000);
-        assert_eq!(named(&mut app), ("Aether 商店", true), "and so does everything it lists");
+        assert_eq!(named(&mut app), ("Aether 商店".to_string(), true), "and so does everything it lists");
         tap_at(&mut app, &f, &i, Action::StoreFace(StoreFace::Mine), 2_000);
-        assert_eq!(named(&mut app), ("", false), "the phone's own face has no name yet, and no large type over it");
+        assert_eq!(named(&mut app), (String::new(), false), "the phone's own face has no name yet, and no large type over it");
     }
 
     /// Only the front has anything to search, so only the front carries the

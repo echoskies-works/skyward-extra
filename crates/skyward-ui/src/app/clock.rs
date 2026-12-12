@@ -841,11 +841,11 @@ mod tests {
         let ruler = frame.clock_ruler.expect("the ruler");
         let (x, y) = ruler.centre();
         let step = app.theme().m.dp(RULER_MINUTE_DP);
-        app.touch(Touch::Down(x, y), &f, 0);
-        let fx = app.touch(Touch::Move(x - step * 1.3, y), &f, 8);
+        app.touch(Touch::Down(0, x, y), &f, 0);
+        let fx = app.touch(Touch::Move(0, x - step * 1.3, y), &f, 8);
         assert_eq!(fx, vec![Effect::Haptic], "the first mark passed");
         // The finger rests before it goes, so the scale is not thrown on.
-        app.touch(Touch::Up, &f, 60);
+        app.touch(Touch::Up(0), &f, 60);
         assert_eq!(app.state.clock.ruler, 2_000, "left past the first mark, it goes on to the next");
         assert!(app.state.clock.left_since.is_none(), "the scale comes onto its minute first");
         app.tick(60 + RULER_SNAP_MS);
@@ -857,9 +857,9 @@ mod tests {
         assert!(frame.clock_ruler.is_some(), "a paused ruler can still be moved");
         let ruler = frame.clock_ruler.expect("the ruler");
         let (x, y) = ruler.centre();
-        app.touch(Touch::Down(x, y), &f, 400);
-        app.touch(Touch::Move(x - step, y), &f, 408);
-        app.touch(Touch::Up, &f, 460);
+        app.touch(Touch::Down(0, x, y), &f, 400);
+        app.touch(Touch::Move(0, x - step, y), &f, 408);
+        app.touch(Touch::Up(0), &f, 460);
         assert_eq!(app.state.clock.ruler, 3_000);
         assert!(app.state.clock.left_since.is_none(), "it stays paused after the ruler settles");
         app.act(Action::ClockGo, 500);
@@ -911,11 +911,11 @@ mod tests {
         let ruler = frame.clock_ruler.expect("the ruler");
         let (x, y) = ruler.centre();
         let step = app.theme().m.dp(RULER_MINUTE_DP);
-        app.touch(Touch::Down(x, y), &f, 0);
+        app.touch(Touch::Down(0, x, y), &f, 0);
         for k in 1..=6 {
-            app.touch(Touch::Move(x - step * k as f32, y), &f, k * 8);
+            app.touch(Touch::Move(0, x - step * k as f32, y), &f, k * 8);
         }
-        app.touch(Touch::Up, &f, 48);
+        app.touch(Touch::Up(0), &f, 48);
         let let_go = app.state.clock.ruler;
         assert_eq!(let_go, 6_000, "the finger carried the scale six minutes");
         assert!(app.ruler_fling.is_some(), "and let it go still moving");

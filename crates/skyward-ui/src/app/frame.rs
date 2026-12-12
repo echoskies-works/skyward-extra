@@ -15,7 +15,9 @@ pub struct Hit {
 pub struct Frame {
     pub canvas: Canvas,
     pub hits: Vec<Hit>,
-    pub title: &'static str,
+    /// What the page is called; one that counts what it shows writes its
+    /// own.
+    pub title: Cow<'static, str>,
     pub back: bool,
     /// The page opens with its title in large type, scrolling away with it.
     pub header: bool,
@@ -50,6 +52,9 @@ pub struct Frame {
     pub foot: Option<FootBar>,
     /// A text field's blinking cursor, in page coordinates.
     pub caret: Option<widgets::Caret>,
+    /// Where the text of each field stands, by what a finger on the field
+    /// does: on its text, the finger also puts the cursor.
+    pub fields: Vec<(Action, widgets::TextBox)>,
     /// The round button at the right end of the bar: what it shows, and
     /// what touching it does.
     pub button: Option<(widgets::Glyph, Action)>,
@@ -58,6 +63,12 @@ pub struct Frame {
     /// calculator's, the player's — is at its top for good, so there is no
     /// scroll that would ever bring its chip up.
     pub button_still: bool,
+    /// A second round button, to the left of that one.
+    pub second: Option<(widgets::Glyph, Action)>,
+    /// A list of what can be done, open over everything else of the page
+    /// under the round button that opens it. While it is open only its
+    /// choices answer, and a touch anywhere else closes it.
+    pub menu: Option<Menu>,
     /// The rows of the page that go on changing of their own accord, as a
     /// count runs: drawn again a frame at a time, and nothing else of the
     /// page with them.
@@ -73,6 +84,17 @@ pub struct Frame {
     /// behind them yet alike. A finger on the bar answers from here, so an
     /// icon darkens where it stands rather than over its whole cell.
     pub tiles: Vec<(Action, Rect)>,
+}
+
+/// A list open over the page from a round button of the bar: a card and
+/// its shadow, held where it opened as the page scrolls.
+pub struct Menu {
+    /// The card and its shadow, see-through round them.
+    pub canvas: Canvas,
+    /// Where the canvas's top-left corner goes on screen.
+    pub at: (i32, i32),
+    /// Its choices, in screen coordinates.
+    pub hits: Vec<Hit>,
 }
 
 /// A strip held at the bottom of the screen over the page, such as the
@@ -234,11 +256,11 @@ pub struct HeroArt {
 impl Frame {
     /// A page of cards on the grey page colour that opens with its title in
     /// large type and goes back with `<`.
-    pub fn new(t: &Theme, canvas: Canvas, hits: Vec<Hit>, title: &'static str, content_top: f32) -> Frame {
+    pub fn new(t: &Theme, canvas: Canvas, hits: Vec<Hit>, title: impl Into<Cow<'static, str>>, content_top: f32) -> Frame {
         Frame {
             canvas,
             hits,
-            title,
+            title: title.into(),
             back: true,
             header: true,
             content_top,
@@ -252,13 +274,23 @@ impl Frame {
             dock: None,
             foot: None,
             caret: None,
+            fields: Vec::new(),
             button: None,
             button_still: false,
+            second: None,
+            menu: None,
             live: None,
             clock_ruler: None,
             launches: Vec::new(),
             tiles: Vec::new(),
         }
+    }
+
+    /// The round buttons at the right end of the bar: each one's place
+    /// from that end, what it shows, and what touching it does.
+    pub fn buttons(&self) -> impl Iterator<Item = (usize, widgets::Glyph, Action)> {
+        let at = |place: usize, button: Option<(widgets::Glyph, Action)>| button.map(|(glyph, action)| (place, glyph, action));
+        at(0, self.button).into_iter().chain(at(1, self.second))
     }
 
     /// Where the control at `r` on the page shows, on screen, with the page

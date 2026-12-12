@@ -110,6 +110,22 @@ impl App {
             self.height = frame.height(&t);
             self.frame = Some(frame);
             self.clamp_scroll();
+            // A control to bring into view is scrolled to as the keys would
+            // reveal it: there at once, or easing there.
+            if let Some((action, eased)) = self.bring.take() {
+                let frame = self.frame.as_ref().expect("rendered above");
+                let row = focus::spots(&t, frame).into_iter().find(|s| s.stop == Stop::Hit(action) && s.group == Group::Page);
+                if let Some(row) = row {
+                    let target = self.reveal_on(Pane::Detail, &row, self.top().1);
+                    match eased {
+                        Some(now) => self.seek_to(target, now),
+                        None => {
+                            self.top_mut().1 = target;
+                            self.snap = true;
+                        }
+                    }
+                }
+            }
             if std::mem::take(&mut self.snap) {
                 let (title, bar) = self.bar_wanted().expect("rendered above");
                 self.title.jump(title);
@@ -382,7 +398,7 @@ impl App {
             self.draw_back_cue(out, &full_t, now);
             widgets::status_bar(out, &full_t, f, &self.bar(clock, info), full_t.pal.status, false);
             if let Some((text, _)) = &self.toast {
-                widgets::toast(out, &full_t, f, text);
+                widgets::toast(out, &full_t, f, text, self.held_below());
             }
             return;
         }
@@ -418,15 +434,30 @@ impl App {
         };
         widgets::status_bar(out, &t, f, &self.bar(clock, info), bar_ink, desk);
         if let Some((text, _)) = &self.toast {
-            widgets::toast(out, &t, f, text);
+            widgets::toast(out, &t, f, text, self.held_below());
         }
         self.compose_volume_panel(out, f);
         self.draw_back_cue(out, &t, now);
     }
 
-    /// Compose the page itself onto `out` (width `pane_w()`): its rows, the
-    /// row a finger holds, and the move it is making — sliding across, rising
-    /// from the foot, or growing out of a desktop icon.
+    /// The top of what the page showing holds at the bottom of the screen,
+    /// its strip or its keyboard, which a message over the page stands
+    /// above: on the editor, the keys or the bar over its keyboard too.
+    fn held_below(&self) -> Option<f32> {
+        let frame = self.frame.as_ref()?;
+        let t = self.theme();
+        let h = t.m.h as f32;
+        if let Some(dock) = &frame.dock {
+            return Some(h - dock.canvas.h as f32);
+        }
+        if self.screen() == Screen::Editor && self.state.editor.as_ref().is_some_and(|ed| ed.under() != Under::Nothing) {
+            return Some(self.editor_layout().strip);
+        }
+        frame.hits.iter().any(|hit| matches!(hit.action, Action::Type(_))).then(|| h - widgets::keyboard_height(&t))
+    }
+
+    /// Compose the active content pane onto `out` (width `pane_w()`), including
+    /// its scrolling/sliding transitions and edge-swipe back cue.
     fn compose_detail(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, now: u64) {
         let w = self.pane_w();
         // A page opened is drawn from its left edge as it slides in.
@@ -453,14 +484,11 @@ impl App {
         if let Some((which, track)) = self.knob.take() {
             self.paint_knob(&t, f, which, track);
         }
-        let title = self.frame.as_ref().expect("rendered above").title;
-        let key = (title, self.state.dark);
+        let shown = self.frame.as_ref().expect("rendered above");
+        let key = (shown.title.clone(), self.state.dark, shown.buttons().count());
         if self.titles.as_ref().is_none_or(|(k, _, _)| *k != key) {
-            self.titles = Some((
-                key,
-                Blurs::new(widgets::big_title(&t, f, title)),
-                Blurs::new(widgets::small_title(&t, f, title)),
-            ));
+            let (big, small) = (widgets::big_title(&t, f, &key.0), widgets::small_title(&t, f, &key.0, key.2));
+            self.titles = Some((key, Blurs::new(big), Blurs::new(small)));
         }
         if let Some(fold) = self.frame.as_ref().and_then(|fr| fr.fold) {
             let key = (fold.hint, self.state.dark);
@@ -544,7 +572,7 @@ impl App {
             let mut page = Canvas::new(out.w, out.h);
             self.paint_page(&mut page, &t, Some((f, info)), &view);
             if let Some((text, _)) = &self.toast {
-                widgets::toast(&mut page, &t, f, text);
+                widgets::toast(&mut page, &t, f, text, self.held_below());
             }
             let desk = self.desktop_canvas(f, info, clock);
             let foot = (self.h as f32 - off).round().clamp(0.0, self.h as f32) as i32;
@@ -1145,19 +1173,16 @@ impl App {
                 widgets::back_arrow(out, t, t.pal.text);
             }
         }
-        if let Some((glyph, action)) = frame.button {
-            let (_, chip, x, y) = self
-                .button_chip
-                .as_ref()
-                .expect("a page's round button is drawn with its chip");
+        for (place, glyph, action) in frame.buttons() {
+            let (_, chip, x, y) = self.button_chip.as_ref().expect("a page's round buttons are drawn with their chip");
             // A page that stands at its top for good is given the chip
             // whole: no scroll would ever bring it up.
-            let level = if frame.button_still { 1.0 } else { bar };
-            out.lay(chip, *x, *y, level);
+            let level = if frame.button_still && place == 0 { 1.0 } else { bar };
+            out.lay(chip, *x - widgets::button_pitch(t) as i32 * place as i32, *y, level);
             if pressing == Some(action) {
-                widgets::button_held(out, t, glyph);
+                widgets::button_held(out, t, place, glyph);
             } else {
-                widgets::button_glyph(out, t, glyph, t.pal.text);
+                widgets::button_glyph(out, t, place, glyph, t.pal.text);
             }
         }
         if (frame.back || frame.button.is_some())
@@ -1173,6 +1198,15 @@ impl App {
             (1.0 - level) * m.dp(TITLE_BLUR_DP)
         };
         draw_faded(out, small, 0.0, 0.0, t.pal.text, level, blur);
+        // A list open from a round button lies over all of it.
+        if let Some(menu) = &frame.menu {
+            out.lay(&menu.canvas, menu.at.0, menu.at.1, 1.0);
+            if let Some((g, r, radius, tint)) = view.light
+                && g == Group::Menu
+            {
+                out.fill_round_rect(r.x, r.y, r.w, r.h, radius, tint);
+            }
+        }
     }
 
     /// The rect a page starts from when it grows out of a desktop icon: the
@@ -1410,7 +1444,7 @@ impl App {
         self.morph = Some(morph);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status, false);
         if let Some((text, _)) = &self.toast {
-            widgets::toast(out, &t, f, text);
+            widgets::toast(out, &t, f, text, self.held_below());
         }
         self.compose_volume_panel(out, f);
     }
@@ -1493,6 +1527,7 @@ mod tests {
             Screen::Settings,
             Screen::Reboot,
             Screen::Wipe,
+            Screen::FactoryReset,
             Screen::Mount,
             Screen::Install,
             Screen::Choose(Place::Storage),
@@ -1674,17 +1709,11 @@ mod tests {
             Cap::Char('q'),
         ] {
             let (x, y) = spot(&mut app, &f, &i, Action::Type(cap));
-            app.touch(Touch::Down(x, y), &f, 0);
-            assert!(
-                app.frame.is_some() && !app.stale.is_empty() || cap == Cap::Shift,
-                "{cap:?}: the key held is drawn again on its own"
-            );
+            app.touch(Touch::Down(0, x, y), &f, 0);
+            assert!(app.frame.is_some() && !app.stale.is_empty() || cap == Cap::Shift, "{cap:?}: the key held is drawn again on its own");
             app.compose(&mut out, &f, &i, "12:00", "11月16日 周一", 0);
-            assert!(
-                app.frame.as_ref().unwrap().canvas.data == anew(&app).canvas.data,
-                "{cap:?} held down"
-            );
-            app.touch(Touch::Up, &f, 0);
+            assert!(app.frame.as_ref().unwrap().canvas.data == anew(&app).canvas.data, "{cap:?} held down");
+            app.touch(Touch::Up(0), &f, 0);
             app.compose(&mut out, &f, &i, "12:00", "11月16日 周一", 0);
             let (drawn, fresh) = (app.frame.as_ref().unwrap(), anew(&app));
             assert!(drawn.canvas.data == fresh.canvas.data, "{cap:?} typed");

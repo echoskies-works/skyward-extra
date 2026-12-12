@@ -103,15 +103,15 @@ mod tests {
 
         let t = app.theme();
         let g = widgets::volume_panel_geom(&t);
-        app.touch(Touch::Down(g.media.x + g.media.w * 0.2, g.media.y + g.media.h / 2.0), &f, 1100);
+        app.touch(Touch::Down(0, g.media.x + g.media.w * 0.2, g.media.y + g.media.h / 2.0), &f, 1100);
         assert_eq!(app.state.media_volume, 3, "a fifth of the span, in its steps");
         assert!(app.state.volume_media, "the media track is the one in hand");
-        app.touch(Touch::Up, &f, 1150);
+        app.touch(Touch::Up(0), &f, 1150);
 
-        app.touch(Touch::Down(g.system.x + g.system.w * 0.8, g.system.y + g.system.h / 2.0), &f, 1200);
+        app.touch(Touch::Down(0, g.system.x + g.system.w * 0.8, g.system.y + g.system.h / 2.0), &f, 1200);
         assert_eq!(app.state.system_volume, 12);
         assert!(!app.state.volume_media, "and the system track now is");
-        app.touch(Touch::Up, &f, 1250);
+        app.touch(Touch::Up(0), &f, 1250);
     }
 
     /// Dragging along a track goes on moving it, and each move keeps the
@@ -129,12 +129,12 @@ mod tests {
         let t = app.theme();
         let g = widgets::volume_panel_geom(&t);
         let cy = g.media.y + g.media.h / 2.0;
-        app.touch(Touch::Down(g.media.x + 2.0, cy), &f, 1100);
+        app.touch(Touch::Down(0, g.media.x + 2.0, cy), &f, 1100);
         assert_eq!(app.state.media_volume, 0);
-        app.touch(Touch::Move(g.media.x + g.media.w, cy), &f, 2000);
+        app.touch(Touch::Move(0, g.media.x + g.media.w, cy), &f, 2000);
         assert_eq!(app.state.media_volume, 15, "dragged to the far end");
         assert!(app.volume_bar.is_some_and(|m| m > 2000), "the move keeps it up past where it would have gone");
-        app.touch(Touch::Up, &f, 2100);
+        app.touch(Touch::Up(0), &f, 2100);
     }
 
     /// The switch under the tracks turns the phone silent, and the panel
@@ -150,7 +150,7 @@ mod tests {
 
         let t = app.theme();
         let g = widgets::volume_panel_geom(&t);
-        app.touch(Touch::Down(g.mute.x + g.mute.w - t.m.inner, g.mute.y + g.mute.h / 2.0), &f, 1100);
+        app.touch(Touch::Down(0, g.mute.x + g.mute.w - t.m.inner, g.mute.y + g.mute.h / 2.0), &f, 1100);
         assert!(app.state.muted, "the switch goes on");
         assert!(app.volume_bar.is_some(), "and the panel stays while it is worked");
     }
@@ -168,10 +168,10 @@ mod tests {
         let t = app.theme();
         let g = widgets::volume_panel_geom(&t);
         let desk = app.screen();
-        app.touch(Touch::Down(g.card.x / 2.0, g.card.y / 2.0), &f, 1100);
+        app.touch(Touch::Down(0, g.card.x / 2.0, g.card.y / 2.0), &f, 1100);
         assert!(app.volume_bar.is_none(), "the panel goes");
         assert_eq!(app.screen(), desk, "and the page under it is not touched");
-        app.touch(Touch::Up, &f, 1150);
+        app.touch(Touch::Up(0), &f, 1150);
     }
 
     /// The volume keys go on turning the media volume with the panel up,

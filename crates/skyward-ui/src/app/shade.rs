@@ -656,7 +656,7 @@ impl App {
         let geom = self.shade_geom();
         let mut fx = Vec::new();
         match ev {
-            Touch::Down(x, y) => {
+            Touch::Down(_, x, y) => {
                 self.tracker.clear();
                 self.tracker.add(now, y);
                 self.stir(now);
@@ -706,7 +706,7 @@ impl App {
                     bar: false,
                 };
             }
-            Touch::Move(x, y) => match std::mem::replace(&mut self.drag, Drag::Idle) {
+            Touch::Move(_, x, y) => match std::mem::replace(&mut self.drag, Drag::Idle) {
                 Drag::Shade { last, bar } => {
                     // Out whole, the panel is a list: a finger on it scrolls
                     // what it holds until there is no more of it, and a pull
@@ -737,7 +737,7 @@ impl App {
                 }
                 other => self.drag = other,
             },
-            Touch::Up => {
+            Touch::Up(_) => {
                 if let Drag::Shade { .. } = std::mem::replace(&mut self.drag, Drag::Idle) {
                     let speed = self.tracker.velocity(now);
                     // A finger lifted off a list it has scrolled leaves the
@@ -968,8 +968,8 @@ mod tests {
     fn pulled(app: &mut App, f: &Fonts) {
         app.shade_down();
         app.shade_pull(1.0);
-        app.touch(Touch::Down(200.0, 4.0), f, 0);
-        app.touch(Touch::Up, f, 10);
+        app.touch(Touch::Down(0, 200.0, 4.0), f, 0);
+        app.touch(Touch::Up(0), f, 10);
         app.tick(1_000);
     }
 
@@ -982,13 +982,13 @@ mod tests {
         let top = app.shade_geom().top;
         let panel = app.shade_geom().panel_h();
         let from = top / 2.0;
-        app.touch(Touch::Down(200.0, from), &f, 0);
-        app.touch(Touch::Move(200.0, from + panel * 0.4), &f, 100);
+        app.touch(Touch::Down(0, 200.0, from), &f, 0);
+        app.touch(Touch::Move(0, 200.0, from + panel * 0.4), &f, 100);
         assert!(
             app.shade_open(100) > 0.0,
             "the panel comes along with the finger"
         );
-        app.touch(Touch::Up, &f, 200);
+        app.touch(Touch::Up(0), &f, 200);
         app.tick(1_000);
         assert_eq!(app.shade_open(1_000), 1.0, "past the mark it stands out");
     }
@@ -1002,9 +1002,9 @@ mod tests {
         let top = app.shade_geom().top;
         let panel = app.shade_geom().panel_h();
         let from = top / 2.0;
-        app.touch(Touch::Down(200.0, from), &f, 0);
-        app.touch(Touch::Move(200.0, from + panel * 0.1), &f, 200);
-        app.touch(Touch::Up, &f, 400);
+        app.touch(Touch::Down(0, 200.0, from), &f, 0);
+        app.touch(Touch::Move(0, 200.0, from + panel * 0.1), &f, 200);
+        app.touch(Touch::Up(0), &f, 400);
         app.tick(2_000);
         assert!(app.shade.is_none(), "back it goes, and is let go whole");
     }
@@ -1015,7 +1015,7 @@ mod tests {
     fn a_finger_on_the_page_does_not_pull_the_panel() {
         let f = crate::font::bundled();
         let mut app = App::new(Screen::Desktop, 400, 800, 2.0);
-        app.touch(Touch::Down(200.0, 600.0), &f, 0);
+        app.touch(Touch::Down(0, 200.0, 600.0), &f, 0);
         assert!(
             !matches!(app.drag, Drag::Shade { .. }),
             "the page keeps the finger"
@@ -1031,7 +1031,7 @@ mod tests {
         app.sleep(0);
         app.wake(0);
         app.lock_now();
-        app.touch(Touch::Down(200.0, 4.0), &f, 0);
+        app.touch(Touch::Down(0, 200.0, 4.0), &f, 0);
         assert!(
             app.shade.is_none(),
             "the bar of a locked phone begins nothing"
@@ -1060,7 +1060,7 @@ mod tests {
         app.state.wlan = Some(joined("home", Joining::Joining));
         pulled(&mut app, &f);
         let (r, _) = app.shade_geom().tiles[0];
-        let fx = app.touch(Touch::Down(r.x + r.w / 2.0, r.y + r.h / 2.0), &f, 1_100);
+        let fx = app.touch(Touch::Down(0, r.x + r.w / 2.0, r.y + r.h / 2.0), &f, 1_100);
         assert_eq!(
             fx,
             vec![Effect::Wlan(false)],
@@ -1082,7 +1082,7 @@ mod tests {
         assert_eq!(app.notifier.len(), 2, "two stand");
         pulled(&mut app, &f);
         let c = app.shade_geom().clear;
-        app.touch(Touch::Down(c.x + c.w / 2.0, c.y + c.h / 2.0), &f, 1_100);
+        app.touch(Touch::Down(0, c.x + c.w / 2.0, c.y + c.h / 2.0), &f, 1_100);
         assert!(app.notifier.is_empty(), "one tap takes them all");
     }
 
@@ -1093,8 +1093,8 @@ mod tests {
         let mut app = App::new(Screen::Desktop, 400, 800, 2.0);
         pulled(&mut app, &f);
         let before = app.screen();
-        app.touch(Touch::Down(200.0, 700.0), &f, 1_100);
-        app.touch(Touch::Up, &f, 1_200);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 1_100);
+        app.touch(Touch::Up(0), &f, 1_200);
         app.tick(2_000);
         assert_eq!(
             app.screen(),
@@ -1192,13 +1192,13 @@ mod tests {
             "there is more than the panel holds"
         );
         let before = app.shade_scrolled();
-        app.touch(Touch::Down(200.0, 700.0), &f, 1_100);
-        app.touch(Touch::Move(200.0, 600.0), &f, 1_150);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 1_100);
+        app.touch(Touch::Move(0, 200.0, 600.0), &f, 1_150);
         assert!(
             app.shade_scrolled() > before,
             "the notices moved up the panel"
         );
-        app.touch(Touch::Up, &f, 1_200);
+        app.touch(Touch::Up(0), &f, 1_200);
         app.tick(2_000);
         assert_eq!(app.shade_open(2_000), 1.0, "and the panel is still out");
     }
@@ -1225,14 +1225,14 @@ mod tests {
         // only the panel left to move.
         let max = app.shade_max_scroll();
         app.shade.as_mut().expect("the panel is out").scroll = max;
-        app.touch(Touch::Down(200.0, 700.0), &f, 1_100);
-        app.touch(Touch::Move(200.0, 60.0), &f, 1_150);
+        app.touch(Touch::Down(0, 200.0, 700.0), &f, 1_100);
+        app.touch(Touch::Move(0, 200.0, 60.0), &f, 1_150);
         assert!(
             app.shade_open(1_150) < 1.0,
             "past the list's end the panel comes back"
         );
         assert_eq!(app.shade_scrolled(), max, "and the list stays where it was");
-        app.touch(Touch::Up, &f, 1_200);
+        app.touch(Touch::Up(0), &f, 1_200);
         app.tick(2_000);
         assert!(app.shade.is_none(), "a quick pull takes it away whole");
     }
@@ -1248,8 +1248,8 @@ mod tests {
         let max = app.shade_max_scroll();
         app.shade.as_mut().expect("the panel is out").scroll = max / 2.0;
         let top = app.shade_geom().top;
-        app.touch(Touch::Down(200.0, top - 4.0), &f, 1_100);
-        app.touch(Touch::Move(200.0, top - 44.0), &f, 1_150);
+        app.touch(Touch::Down(0, 200.0, top - 4.0), &f, 1_100);
+        app.touch(Touch::Move(0, 200.0, top - 44.0), &f, 1_150);
         assert!(app.shade_open(1_150) < 1.0, "the bar pushes the panel back");
         assert_eq!(app.shade_scrolled(), max / 2.0, "and leaves the list alone");
     }
@@ -1264,8 +1264,8 @@ mod tests {
         app.shade_pull(0.5);
         let geom = app.shade_geom();
         let below = geom.top + geom.panel_h() * 0.5 + 40.0;
-        app.touch(Touch::Down(200.0, below), &f, 10);
-        app.touch(Touch::Up, &f, 20);
+        app.touch(Touch::Down(0, 200.0, below), &f, 10);
+        app.touch(Touch::Up(0), &f, 20);
         app.tick(1_000);
         assert!(app.shade.is_none(), "the panel is put away whole");
     }

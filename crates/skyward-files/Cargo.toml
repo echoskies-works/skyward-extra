@@ -9,6 +9,6 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-
-[target.'cfg(unix)'.dependencies]
+# Error numbers are read on the phone and in the tests alike; libc carries
+# them on every host, so the crate builds where the files are not.
 libc = { workspace = true }

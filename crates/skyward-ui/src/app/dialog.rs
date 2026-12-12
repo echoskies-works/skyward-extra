@@ -190,7 +190,7 @@ pub(super) fn sheet_hit(t: &Theme, f: &Fonts, rows: &SheetRows, body: &str, fiel
 /// a name says what the name would be by itself — and what its return key
 /// says it does.
 pub(super) struct SheetField {
-    pub(super) text: String,
+    pub(super) text: Line,
     pub(super) hint: Text,
     pub(super) enter: Text,
 }
@@ -264,7 +264,7 @@ impl Sheet {
         // A pixel of canvas, to measure the keys' words by: the same answer
         // as the panel's own, and nothing is kept of it.
         let mut probe = Canvas::new(1, 1);
-        let keys = crate::widgets::keyboard(&mut probe, t, f, lang, top, layer, None, lang.pick(field.enter));
+        let keys = crate::widgets::keyboard(&mut probe, t, f, lang, top, layer, &[], lang.pick(field.enter));
         keys.into_iter().find(|(rect, _)| rect.contains(x, y)).map(|(_, cap)| Action::Type(cap))
     }
 }
@@ -292,7 +292,7 @@ impl App {
     /// The sheet takes the finger while it stands; a touch on one of its keys
     /// closes it and does that key's work.
     pub(super) fn sheet_touch(&mut self, ev: Touch, f: &Fonts, now: u64) -> Vec<Effect> {
-        let Touch::Down(x, y) = ev else { return Vec::new() };
+        let Touch::Down(_, x, y) = ev else { return Vec::new() };
         let t = self.theme();
         let shown = self.sheet.as_ref().map_or(0.0, |s| s.shown(now));
         // A card that asks for words keeps the panel's keyboard under it: a
@@ -366,6 +366,8 @@ impl App {
         }
         let t = self.theme();
         let lang = self.state.lang;
+        let layer = self.state.layer;
+        let held: Vec<Cap> = self.state.key_held().into_iter().collect();
         // While the phone is being seen off, the black-out takes the ground
         // over from the card: the card falls as the page goes black, and the
         // card itself keeps its colour the whole way down.
@@ -385,7 +387,7 @@ impl App {
             let radius = t.m.dp(SHEET_KEY_RADIUS);
             crate::widgets::field_in(out, &t, f, at, radius, t.pal.track, &field.text, lang.pick(field.hint));
             let top = t.m.h as f32 - crate::widgets::keyboard_height(&t);
-            crate::widgets::keyboard(out, &t, f, lang, top, self.state.layer, self.state.key_held(), lang.pick(field.enter));
+            crate::widgets::keyboard(out, &t, f, lang, top, layer, &held, lang.pick(field.enter));
         }
     }
 
@@ -455,7 +457,7 @@ mod tests {
         let key = g.rows[0][0];
         let at = (key.x + key.w / 2.0, key.y + key.h / 2.0);
 
-        app.touch(Touch::Down(at.0, at.1), &f, RISE_MS + 1);
+        app.touch(Touch::Down(0, at.0, at.1), &f, RISE_MS + 1);
         assert!(app.sheet.as_ref().unwrap().closing.is_some(), "the key sends it back down");
         assert_eq!(app.sheet.as_ref().unwrap().shown(RISE_MS + 1), 1.0, "still all the way up that frame");
         assert!(app.sheet.as_ref().unwrap().shown(RISE_MS + 1 + FALL_MS * 3 / 4) < 0.5);

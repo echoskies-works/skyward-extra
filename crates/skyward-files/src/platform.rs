@@ -186,9 +186,3 @@ pub fn symlink(target: &Path, link: &Path) -> Result<()> {
 pub fn symlink(target: &Path, link: &Path) -> Result<()> {
     std::os::windows::fs::symlink_file(target, link).with_context(|| format!("make the link {}", link.display()))
 }
-
-/// The error a move gets when it crosses a filesystem and must copy instead.
-#[cfg(unix)]
-pub const EXDEV: i32 = libc::EXDEV;
-#[cfg(not(unix))]
-pub const EXDEV: i32 = 17; // ERROR_NOT_SAME_DEVICE
