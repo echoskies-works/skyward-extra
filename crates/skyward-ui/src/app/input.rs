@@ -881,10 +881,19 @@ impl App {
             let g = widgets::foot_geom(t, ft.faces.len(), ft.shown as f32);
             g.bar.contains(x, y).then(|| g.cells.iter().position(|c| c.contains(x, y)).map(|k| (ft.faces[k].action, g.cells[k])))
         }).flatten();
+        // The tab at the top floats over the page as the bar at the foot
+        // does, and answers by its own cells before anything under it.
+        let on_tab = fr.tabs.as_ref().and_then(|tb| {
+            tb.geom.bar.contains(x, y).then(|| {
+                tb.geom.cells.iter().position(|c| c.contains(x, y)).map(|k| (tb.faces[k].1, tb.geom.cells[k]))
+            })
+        }).flatten();
         if fr.back && back.contains(x, y) {
             Some((Action::Back, back))
         } else if let Some(button) = button {
             Some(button)
+        } else if let Some(tab) = on_tab {
+            Some(tab)
         } else if let Some(foot) = on_foot {
             Some(foot)
         } else if let Some((d, top)) = on_dock {

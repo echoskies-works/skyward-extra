@@ -118,7 +118,8 @@ mod tests {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Tasks, W, H, PPD);
         let acts = |app: &mut App| -> Vec<Action> {
-            app.frame(&f, &i).hits.iter().map(|h| h.action).filter(|a| matches!(a, Action::TasksFace(_))).collect()
+            let fr = app.frame(&f, &i);
+            fr.tabs.as_ref().map(|tb| tb.faces.iter().map(|(_, a)| *a).collect()).unwrap_or_default()
         };
         assert_eq!(
             acts(&mut app),
@@ -237,6 +238,36 @@ mod tests {
         assert!(app.toast.is_none(), "and says nothing about a page it does not have");
     }
 
+    /// The words across the top stand over the page rather than in it. A tab
+    /// drawn into the page would go with it while a finger pulls one face
+    /// aside, and be drawn twice over — once by the face leaving, once by the
+    /// face coming in.
+    #[test]
+    fn the_words_across_the_top_stand_over_the_page_not_in_it() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Tasks, W, H, PPD);
+        let frame = app.frame(&f, &i);
+        assert!(frame.tabs.is_some(), "the page names its faces along a tab");
+        assert!(
+            !frame.hits.iter().any(|h| matches!(h.action, Action::TasksFace(_))),
+            "none of the three words is the page's own to draw"
+        );
+        assert_eq!(frame.tabs.as_ref().unwrap().geom.cells.len(), 3, "one cell a word");
+    }
+
+    /// The pill behind the word shown goes with the finger while a face is
+    /// pulled aside, as the bar at the foot of the store does.
+    #[test]
+    fn the_pill_goes_with_the_finger_between_two_faces() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Tasks, W, H, PPD);
+        let _ = app.frame(&f, &i);
+        let w = app.w as f32;
+        app.start_face_swipe(1_000, true, w, w - w / 4.0);
+        let at = app.tab_at(1_000, 0);
+        assert!((at - 0.25).abs() < 0.01, "a quarter of the way across, the pill stands a quarter on: got {at}");
+    }
+
     /// Three words have to sit side by side under the gear, on the widest
     /// panel as well as the narrowest page the tests draw. None may cover
     /// another and none may run under the button, or a tap on it is eaten.
@@ -251,7 +282,7 @@ mod tests {
         let overlap = |a: crate::geom::Rect, b: crate::geom::Rect| {
             a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
         };
-        let tab_rects: Vec<_> = frame.hits.iter().filter(|h| matches!(h.action, Action::TasksFace(_))).map(|h| h.rect).collect();
+        let tab_rects: Vec<_> = frame.tabs.as_ref().map(|tb| tb.geom.cells.clone()).unwrap_or_default();
         assert_eq!(tab_rects.len(), 3, "three words on the page");
         for k in 0..tab_rects.len() {
             for j in (k + 1)..tab_rects.len() {

@@ -839,6 +839,7 @@ impl App {
             // the bar are in a page's canvas — so all of them are laid over
             // both halves here.
             self.paint_chrome(out, t, view);
+            self.paint_tabs(out, t, f, now);
             self.paint_foot(out, t, f, now);
             return;
         }
@@ -849,6 +850,7 @@ impl App {
         if along >= 1.0 {
             self.face_turn = None;
             self.paint_page(out, t, Some((f, info)), view);
+            self.paint_tabs(out, t, f, now);
             self.paint_foot(out, t, f, now);
             return;
         }
@@ -865,6 +867,7 @@ impl App {
         out.lay_opaque(&page, dx, 0, along);
         self.face_page = Some(page);
         // The foot stays put while the face slides in over it.
+        self.paint_tabs(out, t, f, now);
         self.paint_foot(out, t, f, now);
     }
 

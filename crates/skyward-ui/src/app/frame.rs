@@ -50,6 +50,15 @@ pub struct Frame {
     /// the faces it names, frosted from the page under it. It takes no room
     /// of its own — the page shows under and behind it.
     pub foot: Option<FootBar>,
+    /// The tab across the top of the page, floating over it: the faces it
+    /// names, in one capsule with the pill behind the one shown.
+    ///
+    /// It is not in the page's canvas, for the same reason the `<`, the
+    /// round buttons and the large title are not: while a finger pulls one
+    /// face aside, the tab must hold its place and only the pill may move,
+    /// where a tab drawn into the page would go with it and be drawn twice
+    /// over — once by the face leaving, once by the face coming in.
+    pub tabs: Option<TabBar>,
     /// A text field's blinking cursor, in page coordinates.
     pub caret: Option<widgets::Caret>,
     /// Where the text of each field stands, by what a finger on the field
@@ -121,6 +130,19 @@ pub struct FootFace {
     pub icon: crate::icons::Icon,
     pub name: Text,
     pub action: Action,
+}
+
+/// The tab across the top of a page: the faces the page names along it, the
+/// one shown, and where each of them stands on screen.
+///
+/// The page lays none of it. It works out where the cells go — their width
+/// turns on the words, which only the page has the font at hand to measure —
+/// and the screen lays the tab from that, outside the page's canvas.
+pub struct TabBar {
+    /// Each face's word and what touching it does.
+    pub faces: &'static [(Text, Action)],
+    pub shown: usize,
+    pub geom: widgets::SegGeom,
 }
 
 /// The rows of a list drawn as they come into view, the way a list view
@@ -273,6 +295,7 @@ impl Frame {
             scrollback: None,
             dock: None,
             foot: None,
+            tabs: None,
             caret: None,
             fields: Vec::new(),
             button: None,

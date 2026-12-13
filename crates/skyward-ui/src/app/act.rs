@@ -59,15 +59,21 @@ impl App {
             // move them instead.
             Action::CalcFace(face) => {
                 if self.state.calc_face != face {
+                    let from = if self.state.calc_face == CalcFace::Sum { 0 } else { 1 };
+                    let to = if face == CalcFace::Sum { 0 } else { 1 };
                     self.face_turn = self.face_snapshot(now);
                     self.state.calc_face = face;
+                    self.slide_tab(now, from, to);
                     self.refresh();
                 }
             }
             Action::MusicFace(face) => {
                 if self.state.music_face != face {
+                    let from = if self.state.music_face == MusicFace::List { 0 } else { 1 };
+                    let to = if face == MusicFace::List { 0 } else { 1 };
                     self.face_turn = self.face_snapshot(now);
                     self.state.music_face = face;
+                    self.slide_tab(now, from, to);
                     self.refresh();
                 }
             }
@@ -79,8 +85,11 @@ impl App {
             }
             Action::TasksFace(face) => {
                 if self.state.tasks_face != face {
+                    let from = TasksFace::ALL.iter().position(|f| *f == self.state.tasks_face).unwrap_or(0);
+                    let to = TasksFace::ALL.iter().position(|f| *f == face).unwrap_or(0);
                     self.face_turn = self.face_snapshot(now);
                     self.state.tasks_face = face;
+                    self.slide_tab(now, from, to);
                     self.refresh();
                 }
             }
@@ -105,8 +114,11 @@ impl App {
             }
             Action::ClockFace(face) => {
                 if self.state.clock.face != face {
+                    let from = if self.state.clock.face == ClockFace::Stopwatch { 0 } else { 1 };
+                    let to = if face == ClockFace::Stopwatch { 0 } else { 1 };
                     self.face_turn = self.face_snapshot(now);
                     self.state.clock.face = face;
+                    self.slide_tab(now, from, to);
                     self.refresh();
                 }
             }

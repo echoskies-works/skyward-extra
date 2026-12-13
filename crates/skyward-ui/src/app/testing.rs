@@ -49,6 +49,13 @@ pub(super) fn spot(app: &mut App, f: &Fonts, i: &DeviceInfo, action: Action) -> 
     if let Some((place, _, _)) = fr.buttons().find(|(_, _, a)| *a == action) {
         return widgets::button_rect(&t, place).centre();
     }
+    // The tab stands over the page rather than in it, so a face's word is
+    // not among the page's own hits.
+    if let Some(tb) = &fr.tabs
+        && let Some(k) = tb.faces.iter().position(|(_, a)| *a == action)
+    {
+        return tb.geom.cells[k].centre();
+    }
     if let Some(h) = fr.hits.iter().find(|h| h.action == action) {
         let (x, y) = h.rect.centre();
         return (x, y - scroll);

@@ -1949,6 +1949,8 @@ pub struct App {
     /// The pill of the bar at the foot of a page, on its way from the face
     /// it was behind to the one just touched.
     foot_slide: Option<FootSlide>,
+    /// The same for the tab across the top of a page.
+    tab_slide: Option<TabSlide>,
     /// A finger at the foot of the screen pulling, and what it pulls.
     foot: Option<Foot>,
     /// The desktop's icons coming back down after a pull up let go, or after
@@ -2083,6 +2085,7 @@ impl App {
             face_page: None,
             face_swipe: None,
             foot_slide: None,
+            tab_slide: None,
             foot: None,
             desk_spring: None,
             layer: None,
@@ -2400,6 +2403,7 @@ impl App {
             || self.banner.is_some()
             || self.face_moving(now)
             || self.foot_moving(now)
+            || self.tab_moving(now)
     }
 
     /// Whether a clock face is giving way to the other. The frame it lands

@@ -5,7 +5,7 @@ use crate::app::{
     FileOp, FileTask, Fold, Folder, FootBar, FootFace, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut,
     LeftOutWhy, Log, Menu, Missing, MusicFace, MusicFilter, Part, Pick, Place, Region, Rows, grouped,
     Screen,
-    SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, StoreFace, Switch, SystemsWork, Target, Task, TasksFace, UsbDrive,
+    SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, StoreFace, Switch, SystemsWork, TabBar, Target, Task, TasksFace, UsbDrive,
     UsbLink, Wipe, ADDABLE,
     BACKUP_PARTS, CLOCK_MOST, DATA_PART, DATA_PARTITION, DEFAULT_TIMER_SOUND, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, RULER_MINUTE_DP,
     SCREEN_OFF, TARGETS, TIME_ZONES, UTC,
@@ -548,71 +548,29 @@ pub fn desktop(cx: &Ctx) -> Frame {
     frame
 }
 
-/// The size of the words an app names its faces with across its top, and
-/// the gap between two of them, in dp.
-const TAB_PX: f32 = 22.5;
-const TAB_GAP: f32 = 25.0;
-
-/// The words across the top of an app's page — the faces it switches
-/// between — centred on the page and set on the line the round button at the
-/// page's right end stands on, so the words and that button read as one band
-/// across the top rather than as two things at two heights.
+/// The tab across the top of an app's page — the faces it switches between
+/// — centred on the page and set on the line the round button at the page's
+/// right end stands on, so the words and that button read as one band across
+/// the top rather than as two things at two heights.
 ///
-/// The word shown is in the page's ink and the others quiet. Each answers a
-/// touch with `action`, with a little room around it.
-fn face_tabs<T: Copy + PartialEq>(
-    c: &mut Canvas,
-    t: &Theme,
-    f: &Fonts,
-    l: Lang,
-    faces: &[(T, Text)],
-    shown: T,
-    action: fn(T) -> Action,
-) -> Vec<Hit> {
-    let m = &t.m;
-    let mut px = m.dp(TAB_PX);
-    let mut gap = m.dp(TAB_GAP);
-    let mut words: Vec<f32> = faces.iter().map(|(_, name)| c.text_width(&f.heading, l.pick(*name), px)).collect();
-    let mut strip = words.iter().sum::<f32>() + gap * (words.len() - 1) as f32;
-    // Room for the words, and not a hair more than the gear leaves them: a
-    // language that names the faces in longer words gets a smaller setting
-    // rather than a word under the gear. Japanese does. The room runs from
-    // the page's margin to the gear's left edge, and the words centre in it
-    // rather than on the page, so that shrinking them never pushes the last
-    // one back under the gear.
-    let (bx, _, r) = widgets::button_disc(t, 0);
-    let left = m.margin;
-    let avail = (bx - r - m.dp(8.0)) - left;
-    let mut x = (m.w as f32 - strip) / 2.0;
-    if strip > avail {
-        let k = avail / strip;
-        px *= k;
-        gap *= k;
-        words = faces.iter().map(|(_, name)| c.text_width(&f.heading, l.pick(*name), px)).collect();
-        strip = words.iter().sum::<f32>() + gap * (words.len() - 1) as f32;
-        x = left + (avail - strip).max(0.0) / 2.0;
-    }
-    // The words are set by the middle of their ink, on the middle of the
-    // button's disc: a word set by its baseline instead would stand a
-    // typeface's own height above that line, which is what made the words
-    // and the button look like two rows rather than one.
-    let cy = widgets::button_disc(t, 0).1;
-    let pad = m.dp(10.0);
-    let mut hits = Vec::with_capacity(faces.len());
-    for (k, (face, name)) in faces.iter().enumerate() {
-        let ink = if *face == shown { t.pal.text } else { t.pal.subtitle };
-        c.text_vc(&f.heading, l.pick(*name), x, cy, px, ink, None);
-        // The word answers a touch, with a little room around it.
-        let rect = Rect::new(x - pad, cy - px / 2.0 - pad, words[k] + pad * 2.0, px + pad * 2.0);
-        hits.push(Hit { rect, action: action(*face) });
-        x += words[k] + gap;
-    }
-    hits
+/// Where the cells go is worked out here, since their width turns on the
+/// words and only the page has the font at hand; none of it is drawn here.
+/// The screen lays the tab outside the page's canvas, because a tab drawn
+/// into the page would go with it while a finger pulls one face aside, and
+/// be drawn twice over — once by the face leaving, once by the face coming
+/// in.
+fn tab_bar(c: &Canvas, t: &Theme, f: &Fonts, l: Lang, faces: &'static [(Text, Action)], shown: usize) -> TabBar {
+    let labels: Vec<&str> = faces.iter().map(|(name, _)| l.pick(*name)).collect();
+    let geom = widgets::seg_geom(c, t, f, t.m.w as f32 / 2.0, widgets::button_disc(t, 0).1, &labels);
+    TabBar { faces, shown, geom }
 }
 
 /// The player's two faces, in the order it names them across its top: the
 /// songs, and the one being played.
-const MUSIC_FACES: [(MusicFace, Text); 2] = [(MusicFace::List, texts::music::SONGS), (MusicFace::Play, texts::music::PLAYING)];
+const MUSIC_TABS: [(Text, Action); 2] = [
+    (texts::music::SONGS, Action::MusicFace(MusicFace::List)),
+    (texts::music::PLAYING, Action::MusicFace(MusicFace::Play)),
+];
 
 /// The four shelves the player's list can look at, in the order the page
 /// names them under its two faces: every song at once, and the three ways
@@ -676,7 +634,7 @@ pub fn music(cx: &Ctx) -> Frame {
 
     // The two words, the face shown in the page's ink and the other quiet,
     // centred over what that face puts below them.
-    out.extend(face_tabs(&mut c, t, f, l, &MUSIC_FACES, cx.state.music_face, Action::MusicFace));
+    let tabs = tab_bar(&c, t, f, l, &MUSIC_TABS, if cx.state.music_face == MusicFace::List { 0 } else { 1 });
 
     match cx.state.music_face {
         MusicFace::List => {
@@ -702,6 +660,7 @@ pub fn music(cx: &Ctx) -> Frame {
         bg: t.pal.bg,
         button: Some((widgets::Glyph::Gear, Action::Idle)),
         button_still: true,
+        tabs: Some(tabs),
         ..Frame::new(t, c, out, "", m.content_top)
     }
 }
@@ -751,10 +710,10 @@ fn music_play(c: &mut Canvas, t: &Theme, f: &Fonts, l: Lang) {
 /// The tasks page's three faces, in the order it names them across its top:
 /// the processes the machine runs, the services it keeps and the performance
 /// it runs them at.
-const TASKS_FACES: [(TasksFace, Text); 3] = [
-    (TasksFace::Process, texts::tasks::PROCESSES),
-    (TasksFace::Service, texts::tasks::SERVICES),
-    (TasksFace::Performance, texts::tasks::PERFORMANCE),
+const TASKS_TABS: [(Text, Action); 3] = [
+    (texts::tasks::PROCESSES, Action::TasksFace(TasksFace::Process)),
+    (texts::tasks::SERVICES, Action::TasksFace(TasksFace::Service)),
+    (texts::tasks::PERFORMANCE, Action::TasksFace(TasksFace::Performance)),
 ];
 
 /// The tasks page the desktop opens: the processes as a list, the services
@@ -774,7 +733,7 @@ pub fn tasks(cx: &Ctx) -> Frame {
 
     // The words, the face shown in the page's ink and the others quiet,
     // centred over what each face puts below them.
-    out.extend(face_tabs(&mut c, t, f, l, &TASKS_FACES, cx.state.tasks_face, Action::TasksFace));
+    let tabs = tab_bar(&c, t, f, l, &TASKS_TABS, TASKS_TABS.iter().position(|(_, a)| *a == Action::TasksFace(cx.state.tasks_face)).unwrap_or(0));
 
     let bottom = match cx.state.tasks_face {
         // The figures, card by card down the page, scroll as the settings
@@ -799,6 +758,7 @@ pub fn tasks(cx: &Ctx) -> Frame {
         bg: t.pal.bg,
         button: Some((widgets::Glyph::Gear, Action::Idle)),
         button_still: true,
+        tabs: Some(tabs),
         ..Frame::new(t, fit(c, t, bottom), out, "", m.content_top)
     }
 }
@@ -1034,8 +994,10 @@ const CALC_ORANGE: Rgba = Rgba::rgb(255, 104, 0);
 /// and not built — it says so where the keys would be. Either answers a
 /// touch, and a finger dragged level across the page turns to the other, the
 /// way the clock's two words and the clock's page do.
-const CALC_FACES: [(CalcFace, Text); 2] =
-    [(CalcFace::Sum, texts::calculator::CALCULATE), (CalcFace::Convert, texts::calculator::CONVERT)];
+const CALC_TABS: [(Text, Action); 2] = [
+    (texts::calculator::CALCULATE, Action::CalcFace(CalcFace::Sum)),
+    (texts::calculator::CONVERT, Action::CalcFace(CalcFace::Convert)),
+];
 
 /// The calculator's keys, in the order the phone lays them out: `C`, `%` and
 /// `÷` with the erase key at the end of the first row, the figures and the
@@ -1205,7 +1167,7 @@ pub fn calculator(cx: &Ctx) -> Frame {
 
     // The two words, the face being shown in the page's ink and the other
     // quiet, centred over what that face puts below them.
-    out.extend(face_tabs(&mut c, t, f, l, &CALC_FACES, cx.state.calc_face, Action::CalcFace));
+    let tabs = tab_bar(&c, t, f, l, &CALC_TABS, if cx.state.calc_face == CalcFace::Sum { 0 } else { 1 });
 
     // The units page is named and not built: it says so where the figures
     // and the keys would stand, and takes no key of its own.
@@ -1301,13 +1263,16 @@ pub fn calculator(cx: &Ctx) -> Frame {
         bg: ground,
         button: Some((widgets::Glyph::Gear, Action::Idle)),
         button_still: true,
+        tabs: Some(tabs),
         ..Frame::new(t, c, out, "", m.content_top)
     }
 }
 
 /// The clock's two faces, in the order it names them across its top.
-const CLOCK_FACES: [(ClockFace, Text); 2] =
-    [(ClockFace::Stopwatch, texts::clock::STOPWATCH), (ClockFace::Timer, texts::clock::TIMER)];
+const CLOCK_TABS: [(Text, Action); 2] = [
+    (texts::clock::STOPWATCH, Action::ClockFace(ClockFace::Stopwatch)),
+    (texts::clock::TIMER, Action::ClockFace(ClockFace::Timer)),
+];
 
 /// The pictures on the clock's keys, on both its faces. Neither face names
 /// them: what a key does is told by the picture, and which pictures are shown
@@ -2108,7 +2073,7 @@ pub fn clock(cx: &Ctx) -> Frame {
 
     // The two words, the one being shown in the page's ink and the other
     // quiet, set as the calculator and the player set their own.
-    out.extend(face_tabs(&mut c, t, f, l, &CLOCK_FACES, clock.face, Action::ClockFace));
+    let tabs = tab_bar(&c, t, f, l, &CLOCK_TABS, if clock.face == ClockFace::Stopwatch { 0 } else { 1 });
 
     // The keys: a row of the same chips on both faces, one or two of them
     // under the stopwatch and three under the timer, centred on the page.
@@ -2339,6 +2304,7 @@ pub fn clock(cx: &Ctx) -> Frame {
         live,
         scrollback: scroll,
         clock_ruler: ruler,
+        tabs: Some(tabs),
         ..Frame::new(t, c, out, "", m.content_top)
     }
 }

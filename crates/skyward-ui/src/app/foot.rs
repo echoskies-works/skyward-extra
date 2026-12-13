@@ -72,6 +72,61 @@ pub struct FootSlide {
     pub since: u64,
 }
 
+/// The same, for the pill of the tab across the top of a page. It is kept
+/// apart from the foot's: a page has one or the other, and a store face
+/// left behind on this page would drag the tab of the next one.
+pub struct TabSlide {
+    pub screen: Screen,
+    pub from: f32,
+    pub to: f32,
+    pub since: u64,
+}
+
+impl App {
+    /// Which cell the tab's pill stands at `now`, counted from the left: a
+    /// whole number for the face shown, a fraction while it is on its way —
+    /// with the finger while the faces are pulled, and on its own once one
+    /// was touched.
+    pub(super) fn tab_at(&self, now: u64, shown: usize) -> f32 {
+        if let Some(swipe) = self.face_swipe.as_ref() {
+            let along = (swipe.shift.abs() / self.w.max(1) as f32).clamp(0.0, 1.0);
+            return swipe.from as f32 + (swipe.to as f32 - swipe.from as f32) * along;
+        }
+        match &self.tab_slide {
+            Some(s) if s.screen == self.screen() && now < s.since + FACE_MS => {
+                let k = dialog::eased(now.saturating_sub(s.since), FACE_MS);
+                s.from + (s.to - s.from) * k
+            }
+            _ => shown as f32,
+        }
+    }
+
+    /// Whether the tab's pill is still on its way somewhere.
+    pub(super) fn tab_moving(&self, now: u64) -> bool {
+        self.tab_slide.as_ref().is_some_and(|s| now <= s.since + FACE_MS)
+    }
+
+    /// Send the tab's pill from the word it was behind to `to`.
+    pub(super) fn slide_tab(&mut self, now: u64, from: usize, to: usize) {
+        if from == to {
+            return;
+        }
+        self.tab_slide = Some(TabSlide { screen: self.screen(), from: from as f32, to: to as f32, since: now });
+    }
+
+    /// Lay the tab across the top of the page, if it has one, and the pill
+    /// behind the face shown. The page holds where the cells go — their
+    /// width turns on the words — and everything else is here, so that a
+    /// finger pulling a face aside moves the pill and not the tab.
+    pub(super) fn paint_tabs(&mut self, out: &mut Canvas, t: &Theme, f: &Fonts, now: u64) {
+        let Some(tb) = self.frame.as_ref().and_then(|fr| fr.tabs.as_ref()) else { return };
+        let l = self.state.lang;
+        let labels: Vec<&str> = tb.faces.iter().map(|(name, _)| l.pick(*name)).collect();
+        let at = self.tab_at(now, tb.shown);
+        widgets::segmented(out, t, f, &tb.geom, &labels, at);
+    }
+}
+
 impl App {
     /// Which cell the pill stands at `now`, counted from the left: a whole
     /// number for the face shown, a fraction while it is on its way — with

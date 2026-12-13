@@ -1057,6 +1057,136 @@ fn chip(t: &Theme, (cx, cy, r): (f32, f32, f32)) -> (Canvas, i32, i32) {
     (c, x0, y0)
 }
 
+/// How far a point stands from the edge of a rounded oblong centred at
+/// (`cx`, `cy`) with half-sides `hw`, `hh` and corner `r`: negative inside,
+/// positive outside. The measure [`disc`] takes from a circle, taken from
+/// the oblong instead, so the fade round one comes out the same.
+fn oblong_reach(px: f32, py: f32, cx: f32, cy: f32, hw: f32, hh: f32, r: f32) -> f32 {
+    let qx = (px - cx).abs() - (hw - r);
+    let qy = (py - cy).abs() - (hh - r);
+    qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r
+}
+
+/// The material a round control is made of, drawn as an oblong with rounded
+/// ends instead of a circle: the same fill, the same hairline rim and the
+/// same fade of shadow reaching beyond the edge.
+///
+/// The tab across the top of a page is this — a pill of the clock's own
+/// material, measured off the phone's calculator, where the ground behind
+/// its two words is that same 248 a key's face is.
+pub fn capsule(c: &mut Canvas, t: &Theme, x: f32, y: f32, w: f32, h: f32) {
+    let m = &t.m;
+    let r = h.min(w) / 2.0;
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    // Only the ring round the edge is walked, as `disc` walks its own. The
+    // fade is taken at a narrower reach than a disc's: the phone's tab stands
+    // on the page more lightly than a key does, its shadow gone within a few
+    // pixels of the edge.
+    let spread = m.dp(2.5);
+    let (lo_x, lo_y) = ((x - spread).floor().max(0.0) as i32, (y - spread).floor().max(0.0) as i32);
+    let (hi_x, hi_y) = ((x + w + spread).ceil().min(c.w as f32) as i32, (y + h + spread).ceil().min(c.h as f32) as i32);
+    for py in lo_y..hi_y {
+        for px in lo_x..hi_x {
+            let d = oblong_reach(px as f32 + 0.5, py as f32 + 0.5, cx, cy, hw, hh, r);
+            if d > 0.0 && d < spread {
+                let k = 1.0 - d / spread;
+                c.blend(px, py, Rgba::rgb(0, 0, 0), 0.04 * k * k);
+            }
+        }
+    }
+    c.fill_round_rect(x, y, w, h, r, disc_fill(t));
+    // The same hairline a disc carries, and for the same reason: measured
+    // across the phone's tab, the page's 243 gives way to a line of 255 two
+    // pixels wide before the ground's own 248 — the rim is what lifts the
+    // tab off the page, and the tab is this material at this size.
+    let rim_w = m.dp(0.8);
+    c.stroke_round_rect(x + rim_w / 2.0, y + rim_w / 2.0, w - rim_w, h - rim_w, r - rim_w / 2.0, rim_w, disc_rim(t));
+}
+
+/// A tab across the top of a page and the cells it holds, in dp: how tall
+/// it stands, how much room a word keeps on either side of itself, how far
+/// the pill behind the shown word keeps from the tab's edge — across and
+/// down — and the size of the words. Measured off the phone's calculator at
+/// 1080: a 418 px pill 117 px tall over a page of 243, the pill behind its
+/// shown word 188 by 92, the two words 38 px tall.
+const SEG_H: f32 = 40.0;
+const SEG_PAD: f32 = 19.9;
+const SEG_SIDE: f32 = 2.0;
+const SEG_TOP: f32 = 4.3;
+const SEG_PX: f32 = 14.0;
+/// The narrowest a cell is taken, so a one-syllable word still answers a
+/// thumb.
+const SEG_CELL_MIN: f32 = 56.0;
+/// How far the tab keeps from the round buttons at the right end.
+const SEG_KEEP: f32 = 8.0;
+
+/// The tab across the top of a page: where it stands and where each of its
+/// words does, the words being `labels` centred in cells of one width.
+pub struct SegGeom {
+    pub bar: Rect,
+    pub cells: Vec<Rect>,
+    /// The size the words are set at, once made to fit.
+    pub px: f32,
+}
+
+/// The tab's shape for `labels` centred at (`cx`, `cy`): cells as wide as
+/// the widest word and its room, shrunk together when they would run under
+/// the round buttons at the page's right end.
+pub fn seg_geom(c: &Canvas, t: &Theme, f: &Fonts, cx: f32, cy: f32, labels: &[&str]) -> SegGeom {
+    let m = &t.m;
+    let pad = m.dp(SEG_PAD);
+    let n = labels.len().max(1) as f32;
+    let widest = |px: f32| labels.iter().map(|s| c.text_width(&f.heading, s, px)).fold(0.0_f32, f32::max);
+    let width = |px: f32| ((widest(px) + pad * 2.0).max(m.dp(SEG_CELL_MIN))) * n;
+    // The tab is centred, so what it may be wide is set by whichever comes
+    // first: the page's own margin, or the round button at the right end.
+    // Turning on the margin alone lets three long English words run under
+    // the gear — the tab is half its width to the right of the middle, and
+    // the gear stands inside that.
+    let (bx, _, br) = button_disc(t, 0);
+    let by_gear = 2.0 * (bx - br - m.dp(SEG_KEEP)) - m.w as f32;
+    let by_margin = m.w as f32 - m.margin * 2.0;
+    let avail = by_gear.min(by_margin).max(m.dp(SEG_CELL_MIN) * n);
+    let mut px = m.dp(SEG_PX);
+    while width(px) > avail && px > m.dp(9.0) {
+        px *= 0.95;
+    }
+    let cell = width(px) / n;
+    let h = m.dp(SEG_H);
+    let bar = Rect::new(cx - cell * n / 2.0, cy - h / 2.0, cell * n, h);
+    let cells = (0..labels.len() as u32)
+        .map(|k| Rect::new(bar.x + cell * k as f32, bar.y, cell, h))
+        .collect();
+    SegGeom { bar, cells, px }
+}
+
+/// The tab drawn: its capsule, the pill behind the word shown, and every
+/// word over it. `at` is the cell the pill stands at, counted from the left
+/// — a whole number for the word shown, a fraction while it is on its way
+/// to another.
+pub fn segmented(c: &mut Canvas, t: &Theme, f: &Fonts, g: &SegGeom, labels: &[&str], at: f32) {
+    let m = &t.m;
+    capsule(c, t, g.bar.x, g.bar.y, g.bar.w, g.bar.h);
+    let cell = g.cells.first().map_or(0.0, |c| c.w);
+    let at = at.clamp(0.0, (labels.len().saturating_sub(1)) as f32);
+    // The pill keeps its cell's measure while it rests, and is taken in a
+    // little at both ends on its way — most at the middle of the step, as
+    // the phone's is: 188 by 92 px resting, 174 by 81 half way across. The
+    // same pinch deepens its colour, 232 where it rests and 211 mid-step.
+    let part = (at - at.round()).abs() * 2.0;
+    let pinch = 0.08 * part;
+    let side = m.dp(SEG_SIDE);
+    let top = m.dp(SEG_TOP);
+    let (pw, ph) = ((cell - side * 2.0) * (1.0 - pinch), (g.bar.h - top * 2.0) * (1.0 - pinch));
+    let (mid_x, mid_y) = (g.bar.x + cell * at + cell / 2.0, g.bar.y + g.bar.h / 2.0);
+    let tone = mix(t.pal.sheet_key, Rgba::rgb(0, 0, 0), pinch * 1.15);
+    c.fill_round_rect(mid_x - pw / 2.0, mid_y - ph / 2.0, pw, ph, ph / 2.0, tone);
+    for (cell, label) in g.cells.iter().zip(labels) {
+        c.text_center(&f.heading, label, cell.x + cell.w / 2.0, cell.y + cell.h / 2.0, g.px, t.pal.text);
+    }
+}
+
 /// The material a round control is made of, laid on `c` about a centre and
 /// radius: a fill a shade off the page, a hairline rim brighter than both,
 /// and a fade of shadow reaching `spread` beyond the edge that lifts it off

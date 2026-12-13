@@ -3697,6 +3697,13 @@ fn whole_page(app: &mut App, f: &Fonts, info: &DeviceInfo) -> Canvas {
     if frame.header {
         widgets::big_title(&t, f, &frame.title).draw(&mut c, 0.0, 0.0, t.pal.text, 1.0);
     }
+    // The tab across the top: the panel lays it over the page as it composes,
+    // so a long screenshot has to put it down here too, or the picture is
+    // missing the only thing that says which face it shows.
+    if let Some(tb) = &frame.tabs {
+        let labels: Vec<&str> = tb.faces.iter().map(|(name, _)| state.lang.pick(*name)).collect();
+        widgets::segmented(&mut c, &t, f, &tb.geom, &labels, tb.shown as f32);
+    }
     // The desktop's black wallpaper takes the light bar, as it does on the phone.
     let ink = if screen == Screen::Desktop { pages::DESKTOP_STATUS } else { t.pal.status };
     widgets::status_bar(&mut c, &t, f, &app.bar(CLOCK, info), ink, screen == Screen::Desktop);
