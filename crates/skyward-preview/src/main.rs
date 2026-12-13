@@ -576,6 +576,18 @@ fn main() -> Result<()> {
         write_png(&path, &c)?;
     }
 
+    // The calculator with a sum on its paper: the figures cut into threes,
+    // and the answer under them behind an `=`. The one state the whole-page
+    // shot above cannot show — it opens on a bare `0`, where neither the
+    // grouping nor the second line is on the page.
+    let mut app = opened(Screen::Calculator, w, h, ppd);
+    app.state.calc.entry = "7813917891131378".to_string();
+    app.state.calc.fresh = false;
+    let _ = app.tick(0);
+    let mut c = Canvas::new(w, h);
+    app.compose(&mut c, &fonts, &info, "21:40", &shot_date(), 200);
+    write_png(&out.join("00-02-calculator-typed-light.png"), &c)?;
+
     // The calculator's other face: the units page, named and not built.
     let mut app = opened(Screen::Calculator, w, h, ppd);
     app.state.calc_face = CalcFace::Convert;

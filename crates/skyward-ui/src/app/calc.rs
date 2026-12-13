@@ -41,8 +41,9 @@ impl CalcOp {
 pub enum CalcKey {
     Digit(u8),
     Dot,
-    /// Flip the sign of the number typed.
-    Negate,
+    /// Turn the keypad over to the scientific one. Named, and not built: it
+    /// answers a touch with nothing until that keypad exists.
+    Science,
     /// Take a hundredth of the number typed.
     Percent,
     Op(CalcOp),
@@ -54,7 +55,9 @@ pub enum CalcKey {
 }
 
 /// How many figures the display takes before the keys stop adding to them.
-const CALC_FIGURES: usize = 12;
+/// A phone's calculator holds sixteen, which a double writes out exactly:
+/// every whole number below 2^53 has that many figures or fewer.
+const CALC_FIGURES: usize = 16;
 
 /// A number as the calculator's display reads it: no trailing zeros, and
 /// in an exponent once it is too long for the line.
@@ -65,12 +68,40 @@ fn calc_number(v: f64) -> String {
     if v == 0.0 {
         return "0".to_string();
     }
-    if v.abs() >= 1e12 || v.abs() < 1e-9 {
+    if v.abs() >= 1e16 || v.abs() < 1e-9 {
         return format!("{v:e}");
     }
     let s = format!("{v:.8}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s.is_empty() { "0".to_string() } else { s.to_string() }
+}
+
+/// The figures with a comma every three, as the phone sets them: the way a
+/// long sum is read at a glance. Only the whole part is cut up — what comes
+/// after the point is left as it was typed.
+pub fn grouped(text: &str) -> String {
+    let (sign, rest) = match text.strip_prefix('-') {
+        Some(r) => ("-", r),
+        None => ("", text),
+    };
+    let (whole, tail) = match rest.find('.') {
+        Some(at) => (&rest[..at], &rest[at..]),
+        None => (rest, ""),
+    };
+    if whole.len() <= 3 || !whole.bytes().all(|b| b.is_ascii_digit()) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + whole.len() / 3);
+    out.push_str(sign);
+    let lead = whole.len() % 3;
+    for (i, b) in whole.bytes().enumerate() {
+        if i > 0 && (i - lead) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(char::from(b));
+    }
+    out.push_str(tail);
+    out
 }
 
 /// The calculator's sum so far: the number being typed, the number the
@@ -110,6 +141,23 @@ impl Calc {
         self.entry.clone()
     }
 
+    /// What the second line reads: the sum so far worked out, under an `=`.
+    /// Nothing while there is nothing typed — a calculator's paper is blank
+    /// until the first key, not a `= 0` waiting for one. An operator with no
+    /// number after it yet answers with the number before it, the way the
+    /// phone's does, rather than working it on itself.
+    pub fn answer(&self) -> Option<String> {
+        if self.broken || self.entry.is_empty() {
+            return None;
+        }
+        let v = self.value();
+        match (self.acc, self.op, self.fresh) {
+            (Some(a), Some(_), true) => Some(calc_number(a)),
+            (Some(a), Some(op), false) => op.apply(a, v).map(calc_number),
+            _ => Some(calc_number(v)),
+        }
+    }
+
     /// The number typed so far.
     fn value(&self) -> f64 {
         if self.entry.is_empty() { 0.0 } else { self.entry.parse().unwrap_or(0.0) }
@@ -124,7 +172,17 @@ impl Calc {
             }
         }
         match key {
-            CalcKey::Clear => *self = Calc::default(),
+            // With nothing typed the key starts the whole sum over, and reads
+            // `AC`; with figures on the line it rubs those out and leaves the
+            // sum waiting, and reads `C`.
+            CalcKey::Clear => {
+                if self.entry.is_empty() || self.broken {
+                    *self = Calc::default();
+                } else {
+                    self.entry.clear();
+                    self.fresh = true;
+                }
+            }
             CalcKey::Erase => {
                 if self.fresh {
                     self.entry.clear();
@@ -161,21 +219,7 @@ impl Calc {
                     self.entry.push('.');
                 }
             }
-            CalcKey::Negate => {
-                if self.fresh {
-                    // The number shown is the one last reached: flip it
-                    // and go on from there.
-                    let v = -self.value();
-                    self.entry = calc_number(v);
-                    self.fresh = false;
-                } else if let Some(rest) = self.entry.strip_prefix('-') {
-                    // Take the sign back off the figures as they stand,
-                    // its dot and all.
-                    self.entry = rest.to_string();
-                } else if !self.entry.is_empty() && self.entry != "0" {
-                    self.entry.insert(0, '-');
-                }
-            }
+            CalcKey::Science => {}
             CalcKey::Percent => {
                 let v = self.value() / 100.0;
                 self.entry = calc_number(v);
@@ -224,5 +268,74 @@ impl Calc {
                 self.fresh = true;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Type a sum as a finger would, one key at a time.
+    fn typed(keys: &[CalcKey]) -> Calc {
+        let mut calc = Calc::default();
+        for key in keys {
+            calc.press(*key);
+        }
+        calc
+    }
+
+    #[test]
+    fn the_figures_are_cut_into_threes_and_a_point_stops_the_cutting() {
+        assert_eq!(grouped("0"), "0");
+        assert_eq!(grouped("12"), "12");
+        assert_eq!(grouped("123"), "123");
+        assert_eq!(grouped("1234"), "1,234");
+        assert_eq!(grouped("7813917891131378"), "7,813,917,891,131,378");
+        assert_eq!(grouped("1234.5678"), "1,234.5678");
+        assert_eq!(grouped("1234."), "1,234.");
+        assert_eq!(grouped("-1234"), "-1,234");
+        assert_eq!(grouped("Error"), "Error");
+        assert_eq!(grouped("1e16"), "1e16");
+    }
+
+    #[test]
+    fn the_second_line_works_out_the_sum_as_the_figures_stand() {
+        // Nothing typed: no second line at all.
+        assert_eq!(Calc::default().answer(), None);
+        // One number: itself.
+        assert_eq!(typed(&[CalcKey::Digit(7)]).answer().as_deref(), Some("7"));
+        // An operator with nothing after it yet answers with the number
+        // before it, and not with the number worked on itself.
+        let waiting = typed(&[CalcKey::Digit(1), CalcKey::Digit(2), CalcKey::Op(CalcOp::Add)]);
+        assert_eq!(waiting.answer().as_deref(), Some("12"));
+        // A sum being worked: the answer follows every figure typed.
+        let mut sum = waiting.clone();
+        sum.press(CalcKey::Digit(3));
+        assert_eq!(sum.answer().as_deref(), Some("15"));
+        // Answered: the second line repeats the answer under the figures.
+        sum.press(CalcKey::Eq);
+        assert_eq!(sum.answer().as_deref(), Some("15"));
+    }
+
+    #[test]
+    fn the_clear_key_reads_ac_with_nothing_on_the_line_and_c_with_figures() {
+        let mut calc = typed(&[CalcKey::Digit(5)]);
+        assert_eq!(calc.shown(), "5");
+        // `C` rubs the figures out and leaves the sum waiting.
+        calc.press(CalcKey::Op(CalcOp::Add));
+        calc.press(CalcKey::Clear);
+        assert_eq!(calc.shown(), "0");
+        assert_eq!(calc.acc, Some(5.0));
+        assert_eq!(calc.op, Some(CalcOp::Add));
+        // `AC`, with nothing on the line, starts the whole sum over.
+        calc.press(CalcKey::Clear);
+        assert_eq!(calc.acc, None);
+        assert_eq!(calc.op, None);
+    }
+
+    #[test]
+    fn sixteen_figures_fit_and_the_seventeenth_is_left_out() {
+        let keys: Vec<CalcKey> = std::iter::repeat_n(CalcKey::Digit(1), 17).collect();
+        assert_eq!(typed(&keys).shown().len(), CALC_FIGURES);
     }
 }

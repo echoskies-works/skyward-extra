@@ -3,7 +3,7 @@ use crate::app::{
     DownloadEnd,
     EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, FootBar, FootFace, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut,
-    LeftOutWhy, Log, Menu, Missing, MusicFace, MusicFilter, Part, Pick, Place, Region, Rows,
+    LeftOutWhy, Log, Menu, Missing, MusicFace, MusicFilter, Part, Pick, Place, Region, Rows, grouped,
     Screen,
     SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, StoreFace, Switch, SystemsWork, Target, Task, TasksFace, UsbDrive,
     UsbLink, Wipe, ADDABLE,
@@ -1027,7 +1027,7 @@ const CALC_COLS: usize = 4;
 /// The calculator's own orange: the one colour on the page that is not the
 /// theme's. A phone's calculator sets the keys that change the sum and the
 /// operators apart with it, and leaves the figures black on white.
-const CALC_ORANGE: Rgba = Rgba::rgb(255, 105, 0);
+const CALC_ORANGE: Rgba = Rgba::rgb(255, 104, 0);
 
 /// The two words across the top of the page. The left one is the sum being
 /// worked; the right one is the page that converts units, which is named
@@ -1037,40 +1037,45 @@ const CALC_ORANGE: Rgba = Rgba::rgb(255, 105, 0);
 const CALC_FACES: [(CalcFace, Text); 2] =
     [(CalcFace::Sum, texts::calculator::CALCULATE), (CalcFace::Convert, texts::calculator::CONVERT)];
 
-/// The calculator's keys, in the order a calculator lays them out, with
-/// `=` where the right hand of the last row ends. The left of the last row
-/// is the key that flips a number's sign, as this one does instead of the
-/// phone's own key that shrinks the calculator to a window.
+/// The calculator's keys, in the order the phone lays them out: `C`, `%` and
+/// `÷` with the erase key at the end of the first row, the figures and the
+/// three operators over the four rows under them, and the last row opening
+/// with the key that turns the pad over to the scientific one — named, and
+/// not built, so it answers a touch with nothing.
 const CALC_KEYS: [[CalcKey; CALC_COLS]; 5] = [
-    [CalcKey::Clear, CalcKey::Erase, CalcKey::Percent, CalcKey::Op(CalcOp::Div)],
+    [CalcKey::Clear, CalcKey::Percent, CalcKey::Op(CalcOp::Div), CalcKey::Erase],
     [CalcKey::Digit(7), CalcKey::Digit(8), CalcKey::Digit(9), CalcKey::Op(CalcOp::Mul)],
     [CalcKey::Digit(4), CalcKey::Digit(5), CalcKey::Digit(6), CalcKey::Op(CalcOp::Sub)],
     [CalcKey::Digit(1), CalcKey::Digit(2), CalcKey::Digit(3), CalcKey::Op(CalcOp::Add)],
-    [CalcKey::Negate, CalcKey::Digit(0), CalcKey::Dot, CalcKey::Eq],
+    [CalcKey::Science, CalcKey::Digit(0), CalcKey::Dot, CalcKey::Eq],
 ];
 
 const CALC_DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// What a key reads. The signs are the ones every calculator uses, so they
-/// are the same in every language. Erase is the left arrow, since no font
-/// here draws the erase-to-the-left sign.
-fn calc_text(key: CalcKey) -> &'static str {
+/// are the same in every language. `C` reads `AC` while there is nothing on
+/// the line: with figures there it rubs those out, with none it starts the
+/// whole sum over, and says which it is.
+fn calc_text(key: CalcKey, empty: bool) -> &'static str {
     match key {
         CalcKey::Digit(d) => CALC_DIGITS[d as usize],
         CalcKey::Dot => ".",
-        CalcKey::Negate => "±",
         CalcKey::Percent => "%",
         CalcKey::Op(CalcOp::Add) => "+",
         CalcKey::Op(CalcOp::Sub) => "−",
         CalcKey::Op(CalcOp::Mul) => "×",
         CalcKey::Op(CalcOp::Div) => "÷",
         CalcKey::Eq => "=",
-        CalcKey::Clear => "AC",
-        CalcKey::Erase => "←",
+        CalcKey::Clear if empty => "AC",
+        CalcKey::Clear => "C",
+        // Neither of these draws a word: the erase key is a tag with a cross
+        // in it and the science key two squares and a pair of arrows, both
+        // drawn by hand below.
+        CalcKey::Erase | CalcKey::Science => "",
     }
 }
 
-/// The tile behind a key: every key is a card, white over the grey page, and
+/// The disc behind a key: every key is a white circle over the grey page, and
 /// only `=` is filled with the orange, so it reads as the key the sum is
 /// answered with.
 fn calc_fill(t: &Theme, key: CalcKey) -> Rgba {
@@ -1091,33 +1096,110 @@ fn calc_ink(t: &Theme, key: CalcKey) -> Rgba {
     }
 }
 
-/// How large a key's word is drawn. The phone's calculator sets `AC` small
-/// enough for its two letters to sit in a key and the operators widest of
-/// all; its typeface draws `+` and `÷` at the height of a figure, where this
-/// one draws them shorter, so the signs are given that height back here.
+/// How large a key's word is drawn. The phone's calculator sets `C` a step
+/// smaller than a figure and the operators widest of all; its typeface draws
+/// `+` and `÷` at the height of a figure, where this one draws them shorter,
+/// so the signs are given that height back here.
 fn calc_px(t: &Theme, key: CalcKey) -> f32 {
     let dp = |v: f32| t.m.dp(v);
     match key {
-        CalcKey::Digit(_) | CalcKey::Dot => dp(30.5),
-        CalcKey::Clear => dp(21.0),
-        CalcKey::Op(_) => dp(45.7),
-        // The phone draws a key here that fills the tile; the sign that
-        // stands in its place is set large enough to carry the same weight.
-        CalcKey::Negate => dp(36.0),
+        CalcKey::Digit(_) | CalcKey::Dot => dp(36.0),
+        CalcKey::Clear => dp(27.5),
+        CalcKey::Percent => dp(27.0),
+        // The four operators and `=` are drawn as strokes, not set.
         _ => dp(27.4),
     }
 }
 
+/// The four operators, drawn as the phone draws them — bars of one weight
+/// with round ends, not the shorter, heavier signs a typeface sets at this
+/// size. `+` and `−` are one and the same bar set twice; `×` is that bar
+/// turned a quarter; `÷` is the bar with a dot either side of it.
+fn calc_operator(c: &mut Canvas, t: &Theme, key: CalcKey, cx: f32, cy: f32, ink: Rgba) {
+    let m = &t.m;
+    let (arm, stroke, dot) = (m.dp(10.2), m.dp(2.6), m.dp(1.7));
+    match key {
+        CalcKey::Op(CalcOp::Add) => {
+            c.line(cx - arm, cy, cx + arm, cy, stroke, ink);
+            c.line(cx, cy - arm, cx, cy + arm, stroke, ink);
+        }
+        CalcKey::Op(CalcOp::Sub) => c.line(cx - arm, cy, cx + arm, cy, stroke, ink),
+        CalcKey::Op(CalcOp::Mul) => {
+            let d = arm * 0.89;
+            c.line(cx - d, cy - d, cx + d, cy + d, stroke, ink);
+            c.line(cx - d, cy + d, cx + d, cy - d, stroke, ink);
+        }
+        CalcKey::Op(CalcOp::Div) => {
+            c.line(cx - arm, cy, cx + arm, cy, stroke, ink);
+            c.fill_circle(cx, cy - arm, dot, ink);
+            c.fill_circle(cx, cy + arm, dot, ink);
+        }
+        _ => {}
+    }
+}
+
+/// The erase key's mark: a tag with its point to the left and a cross in it,
+/// drawn as strokes rather than set as a word — no typeface here carries the
+/// erase-to-the-left sign, and the phone draws it too.
+fn calc_erase(c: &mut Canvas, t: &Theme, cx: f32, cy: f32) {
+    let m = &t.m;
+    let (w, h, stroke) = (m.dp(26.5), m.dp(20.8), m.dp(2.2));
+    let (x0, x1) = (cx - w / 2.0, cx + w / 2.0);
+    let (y0, y1) = (cy - h / 2.0, cy + h / 2.0);
+    let r = m.dp(4.2);
+    let point = x0 + h * 0.46;
+    c.line(x0, cy, point, y0, stroke, CALC_ORANGE);
+    c.line(point, y0, x1 - r, y0, stroke, CALC_ORANGE);
+    c.stroke_arc(x1 - r, y0 + r, r, -std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2, stroke, CALC_ORANGE);
+    c.line(x1, y0 + r, x1, y1 - r, stroke, CALC_ORANGE);
+    c.stroke_arc(x1 - r, y1 - r, r, 0.0, std::f32::consts::FRAC_PI_2, stroke, CALC_ORANGE);
+    c.line(x1 - r, y1, point, y1, stroke, CALC_ORANGE);
+    c.line(point, y1, x0, cy, stroke, CALC_ORANGE);
+    let arm = m.dp(4.4);
+    let mx = (point + x1) / 2.0;
+    c.line(mx - arm, cy - arm, mx + arm, cy + arm, stroke, CALC_ORANGE);
+    c.line(mx - arm, cy + arm, mx + arm, cy - arm, stroke, CALC_ORANGE);
+}
+
+/// The science key's mark: two rounded squares stepped across each other,
+/// with an arrow sweeping out of the upper left and another into the lower
+/// right — the phone's way of saying the pad turns over.
+fn calc_science(c: &mut Canvas, t: &Theme, cx: f32, cy: f32) {
+    let m = &t.m;
+    let (side, r, stroke) = (m.dp(13.4), m.dp(3.4), m.dp(2.3));
+    let back = (cx - m.dp(1.6), cy - m.dp(12.6));
+    c.stroke_round_rect(back.0, back.1, side, side, r, stroke, CALC_ORANGE);
+    let front = (cx - m.dp(11.9), cy - m.dp(0.5));
+    c.fill_round_rect(front.0 - stroke, front.1 - stroke, side + stroke * 2.0, side + stroke * 2.0, r + stroke, t.pal.card);
+    c.stroke_round_rect(front.0, front.1, side, side, r, stroke, CALC_ORANGE);
+    // The two sweeps: short arcs, one over the upper left corner and one
+    // under the lower right, each with a tail as long as the corner it
+    // leaves.
+    let a = m.dp(6.2);
+    c.stroke_arc(cx - m.dp(7.6), cy - m.dp(7.6), a, std::f32::consts::PI * 1.08, std::f32::consts::PI * 0.40, stroke, CALC_ORANGE);
+    c.stroke_arc(cx + m.dp(7.6), cy + m.dp(7.6), a, std::f32::consts::PI * 0.08, std::f32::consts::PI * 0.40, stroke, CALC_ORANGE);
+}
+
+/// The equals key's mark: two bars of the orange key's own white, thicker
+/// and further apart than a typeface sets them, so they carry the weight of
+/// the key they stand on.
+fn calc_equals(c: &mut Canvas, t: &Theme, cx: f32, cy: f32) {
+    let m = &t.m;
+    let (w, thick, pitch) = (m.dp(20.4), m.dp(2.1), m.dp(5.9));
+    let ink = Rgba::rgb(255, 255, 255);
+    c.fill_round_rect(cx - w / 2.0, cy - pitch - thick / 2.0, w, thick, thick / 2.0, ink);
+    c.fill_round_rect(cx - w / 2.0, cy + pitch - thick / 2.0, w, thick, thick / 2.0, ink);
+}
+
 /// The calculator: the two words across its top, the sum over the keys and
-/// the keys four to a row, measured off the phone's own calculator at 1080
-/// wide — keys 205 px square in a 921 px block, 33 px apart across and 29 px
-/// down, the last row 122 px above the foot of the screen.
+/// the keys four to a row, measured off the phone's own calculator at 1200
+/// wide — white discs 229 px across in a 1027 px block, 37 px apart either
+/// way, the last row 133 px above the foot of the screen, over a page the
+/// colour of every other one.
 pub fn calculator(cx: &Ctx) -> Frame {
     let (t, f, l) = (cx.t, cx.f, cx.state.lang);
     let m = &t.m;
-    // The phone's calculator greys its page a shade past the theme's, which
-    // is what makes the white keys read as keys rather than patches.
-    let ground = if t.dark { t.pal.bg } else { Rgba::rgb(247, 247, 247) };
+    let ground = t.pal.bg;
     let mut c = sheet(cx, m.h, ground);
     let mut out = Vec::new();
 
@@ -1140,50 +1222,70 @@ pub fn calculator(cx: &Ctx) -> Frame {
         };
     }
 
-    let left = m.dp(30.3);
+    let left = m.dp(29.1);
     let right = m.w as f32 - left;
-    let avail = right - left;
-
-    // The keys take the foot of the page, the last row down to the foot
-    // margin, and the sum sits over them at the right.
-    let gap = m.dp(12.6);
-    let row_gap = m.dp(11.0);
+    let gap = m.dp(12.7);
+    let d = (right - left - gap * (CALC_COLS as f32 - 1.0)) / CALC_COLS as f32;
     let rows = CALC_KEYS.len() as f32;
-    let key_h = m.dp(64.0);
-    let grid_h = key_h * rows + row_gap * (rows - 1.0);
-    let top = m.h as f32 - m.dp(46.5) - grid_h;
-    let key_w = (avail - gap * (CALC_COLS as f32 - 1.0)) / CALC_COLS as f32;
+    let top = m.h as f32 - m.dp(45.5) - (d * rows + gap * (rows - 1.0));
 
     // The sum so far, right against the caret the phone keeps after it, its
-    // figures shrunk to fit the line where there are many of them. The gap
-    // the typeface leaves at the right of its last figure is taken up here,
-    // so the sum ends where the phone's does.
-    let caret_w = m.dp(2.3);
-    let caret_x = right - m.dp(1.2);
-    let ink_x = caret_x + m.dp(2.2);
-    let shown = cx.state.calc.shown();
-    let mut px = m.dp(50.3);
+    // figures shrunk to fit the line where there are many of them. Under it
+    // the same sum worked out, in the quiet grey the phone writes answers
+    // in.
+    let caret_w = m.dp(2.0);
+    let caret_x = right - m.dp(1.0);
+    let ink_x = caret_x + m.dp(2.0);
+    let shown = grouped(&cx.state.calc.shown());
+    let mut px = m.dp(43.0);
     let mut wide = c.text_width(&f.heading, &shown, px);
     while wide > ink_x - left && px > m.dp(20.0) {
         px -= m.dp(2.0);
         wide = c.text_width(&f.heading, &shown, px);
     }
-    let base = top - m.dp(65.2);
+    let base = top - m.dp(72.7);
     c.text(&f.heading, &shown, ink_x - wide, base, px, t.pal.text, None);
     // The caret is as tall as a line of the phone's figures, standing well
     // past the digits on either side of the baseline.
-    let caret_h = m.dp(98.3);
-    let caret_cy = top - m.dp(75.1);
+    let caret_h = m.dp(64.0);
+    let caret_cy = base - m.dp(12.0);
     c.fill_rect(caret_x, caret_cy - caret_h / 2.0, caret_w, caret_h, CALC_ORANGE);
 
+    if let Some(answer) = cx.state.calc.answer() {
+        let said = format!("= {}", grouped(&answer));
+        let grey = if t.dark { t.pal.subtitle } else { Rgba::rgb(72, 72, 72) };
+        let mut apx = m.dp(18.8);
+        let mut awide = c.text_width(&f.body, &said, apx);
+        while awide > ink_x - left && apx > m.dp(13.0) {
+            apx -= m.dp(1.0);
+            awide = c.text_width(&f.body, &said, apx);
+        }
+        c.text(&f.body, &said, right - awide, top - m.dp(38.5), apx, grey, None);
+    }
+
+    let empty = cx.state.calc.entry.is_empty();
     for (r, row) in CALC_KEYS.iter().enumerate() {
         for (k, key) in row.iter().enumerate() {
-            let x = left + (key_w + gap) * k as f32;
-            let y = top + (key_h + row_gap) * r as f32;
-            c.fill_round_rect(x, y, key_w, key_h, m.dp(16.0), calc_fill(t, *key));
-            c.text_center(&f.heading, calc_text(*key), x + key_w / 2.0, y + key_h / 2.0, calc_px(t, *key), calc_ink(t, *key));
+            let x = left + (d + gap) * k as f32;
+            let y = top + (d + gap) * r as f32;
+            let (ccx, ccy) = (x + d / 2.0, y + d / 2.0);
+            c.fill_circle(ccx, ccy, d / 2.0, calc_fill(t, *key));
+            match key {
+                CalcKey::Erase => calc_erase(&mut c, t, ccx, ccy),
+                CalcKey::Science => calc_science(&mut c, t, ccx, ccy),
+                CalcKey::Eq => calc_equals(&mut c, t, ccx, ccy),
+                CalcKey::Op(_) => calc_operator(&mut c, t, *key, ccx, ccy, CALC_ORANGE),
+                _ => c.text_center(
+                    &f.heading,
+                    calc_text(*key, empty),
+                    ccx,
+                    ccy,
+                    calc_px(t, *key),
+                    calc_ink(t, *key),
+                ),
+            }
             // The whole key answers a touch.
-            out.push(Hit { rect: Rect::new(x, y, key_w, key_h), action: Action::Calc(*key) });
+            out.push(Hit { rect: Rect::new(x, y, d, d), action: Action::Calc(*key) });
         }
     }
 
