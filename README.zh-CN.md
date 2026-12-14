@@ -121,6 +121,17 @@ Skyward-Extra 是一个基于 Skyward（一个从零开始、用 Rust 编写的 
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM（Android 17） |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM（Android 17） |
 
+### 🔜 即将支持
+
+这些机型即将支持，等各自的原厂固件可用后再构建镜像；代号为 TBD 的机型还在等代号确认。
+
+| 机型 | 代号 | 构建所用的系统版本 |
+| --- | --- | --- |
+| 🔜 小米 18 | `venice` | TBD |
+| 🔜 小米 18 Pro | `hongkong` | TBD |
+| 🔜 小米 18 Pro Max | `madrid` | TBD |
+| 🔜 REDMI K100 | TBD | TBD |
+
 ## 额外功能
 
 包括：桌面、恢复模式、文件管理器、书库、音乐

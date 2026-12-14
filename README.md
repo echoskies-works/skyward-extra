@@ -146,6 +146,18 @@ not been verified.
 | 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM (Android 17) |
 | 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM (Android 17) |
 
+### 🔜 Coming soon
+
+These phones are on the way. Images will be built once their stock firmware is
+available; the ones without a codename are still waiting for one to be confirmed.
+
+| Device | Codename | Built on |
+| --- | --- | --- |
+| 🔜 Xiaomi 18 | `venice` | TBD |
+| 🔜 Xiaomi 18 Pro | `hongkong` | TBD |
+| 🔜 Xiaomi 18 Pro Max | `madrid` | TBD |
+| 🔜 REDMI K100 | TBD | TBD |
+
 ## Extra features
 
 Including: a desktop, a recovery, and a file manager.
