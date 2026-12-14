@@ -1091,7 +1091,7 @@ pub fn capsule(c: &mut Canvas, t: &Theme, x: f32, y: f32, w: f32, h: f32) {
             let d = oblong_reach(px as f32 + 0.5, py as f32 + 0.5, cx, cy, hw, hh, r);
             if d > 0.0 && d < spread {
                 let k = 1.0 - d / spread;
-                c.blend(px, py, Rgba::rgb(0, 0, 0), 0.04 * k * k);
+                c.blend(px, py, Rgba::rgb(0, 0, 0), 0.075 * k * k);
             }
         }
     }
