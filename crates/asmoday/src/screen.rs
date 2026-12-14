@@ -13,14 +13,11 @@ use super::font;
 /// would stop looking like text on a boot screen and start looking like a
 /// bad photo of it.
 ///
-/// Two, so a Chinese character stands 32 pixels tall and a half-width cell
-/// is 16 wide. Three was the first size, chosen so the widest line the menu
-/// prints — the one naming the keys — stayed on this panel; at two that line
-/// has room to spare, and the menu no longer fills the top third of a phone
-/// screen with six short rows. A size between the two is not on offer: the
-/// table is sixteen rows, and a fractional blow-up would put grey edges on
-/// stems meant to be one pixel wide.
-pub const SCALE: u32 = 2;
+/// Three, which is what the widest line the menu prints — the one naming the
+/// keys — needs to stay on this panel: thirty-seven half-width characters at
+/// four would be 1184 pixels of glyph plus the gaps, and the Chinese lines
+/// are worse, since each character is twice as wide.
+pub const SCALE: u32 = 3;
 
 /// One half-width character on screen, its gap included.
 ///
