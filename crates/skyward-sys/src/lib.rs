@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 // even on a computer, so the module stays and only its positioned I/O
 // degrades to seeks there (see bcb.rs).
 pub mod bcb;
+pub mod brand;
 pub mod clock;
 #[cfg(unix)]
 pub mod control;

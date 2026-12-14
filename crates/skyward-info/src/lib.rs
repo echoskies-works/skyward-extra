@@ -19,10 +19,8 @@ pub mod perf;
 /// page in brackets.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// This extension's own version. It moves on its own schedule: `VERSION`
-/// tracks the Skyward release the code was last brought up to, which is a
-/// different clock.
-pub const SWEX_VERSION: &str = "0.1.7";
+/// This extension's own version, kept beside the Skyward release it sits on.
+pub use skyward_sys::brand::SWEX_VERSION;
 
 /// The version as the About page says it: this extension's, and in
 /// brackets the Skyward release underneath.
@@ -685,6 +683,12 @@ fn said_online(read: std::io::Result<String>) -> std::io::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_version_line_names_both_versions() {
+        let text = version_text();
+        assert_eq!(text, format!("SWEX v{SWEX_VERSION} (v{VERSION})"), "the About page reads its version from the one constant");
+    }
 
     #[test]
     fn cpulist_ranges_and_singles() {
