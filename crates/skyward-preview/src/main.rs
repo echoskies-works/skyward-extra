@@ -832,10 +832,10 @@ fn main() -> Result<()> {
     // preview that is not Aether's own screen, and they are drawn by a
     // different crate. Keeping them next to the 250-odd pages they have
     // nothing to do with made them look like one more page.
-    // These are numbered from one inside their own folder, not from zero
-    // alongside the pages: nothing here shares a number with `out`, so
-    // `startup/01-menu` cannot be mistaken for the first page of the
-    // preview.
+    // These are numbered on their own inside their own folder, not alongside
+    // the pages: nothing here shares a number with `out`, so `asmoday/01-menu`
+    // cannot be mistaken for the first page of the preview. The startup screen
+    // is 00, since it is up before the menu is.
     let startup: [(&str, AsmodayView); 5] = [
         ("01-menu", AsmodayView::List { sel: 0 }),
         ("02-confirm-power-off", AsmodayView::Confirm { action: AsmodayAction::PowerOff, yes: false }),
@@ -847,8 +847,17 @@ fn main() -> Result<()> {
         // crash` asks for, and the line under it says the person asked.
         ("05-stopped", AsmodayView::Failure { crash: AsmodayCrash::Runtime, code: 131, reason: Some(AsmodayReason::Manual) }),
     ];
-    let outside = out.join("startup");
+    let outside = out.join("asmoday");
     std::fs::create_dir_all(&outside)?;
+    // The startup screen, before anything the system has to say: a picture and
+    // no words, so one serves every reading rather than a pair. It is drawn by
+    // the watcher's own code rather than a second time here, so what the desk
+    // checks is exactly what the phone puts up.
+    let picture = skyward_logo::from_png(&std::fs::read(root.join("resources/startup_logo.png"))?)?;
+    let picture = picture.scaled_to_width(skyward_logo::fitted_width(w, cfg.display.density));
+    let mut canvas = Canvas::new(w, h);
+    canvas.data.copy_from_slice(&asmoday::logo::render(w, h, &picture).data);
+    write_png(&outside.join("00-startup.png"), &canvas)?;
     // Both languages every time, whatever `--lang` says: the panel is the one
     // screen that has to be checked in both at once, since the two differ in
     // glyph width and a line that fits in English can still run off the edge

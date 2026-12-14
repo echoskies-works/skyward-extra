@@ -1,0 +1,20 @@
+[package]
+name = "skyward-logo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# Reading a PNG is the build's job and the preview's; the watcher only ever
+# decodes the folder's own format, and its dependency table is small on
+# purpose. Turning the feature off leaves `png` out of that build entirely.
+[features]
+default = []
+png = ["dep:png"]
+
+[dependencies]
+anyhow = { workspace = true }
+png = { version = "0.17.16", optional = true }

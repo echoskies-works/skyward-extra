@@ -26,6 +26,7 @@ mod crashlog;
 mod font;
 mod lang;
 mod liveness;
+pub mod logo;
 mod menu;
 mod paint;
 pub mod power;

@@ -188,6 +188,11 @@ impl Power {
 /// folder is out of their way.
 pub const RUN: &str = "/skyward/run";
 
+/// The wordmark the startup screen shows, as the packer wrote it at this
+/// phone's own width. A ramdisk the packer was given no picture for carries
+/// none, and the screen opens straight to black.
+pub const STARTUP_LOGO: &str = "/skyward/startup_logo.bin";
+
 /// Where the recovery service keeps the lines it writes to the kernel log
 /// for as long as the phone stays in recovery.
 pub const LOG: &str = "/skyward/run/recovery.log";

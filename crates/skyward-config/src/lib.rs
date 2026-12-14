@@ -20,6 +20,10 @@ pub mod ramdisk {
     pub const BRAND: &str = "skyward/LexendDeca-VariableFont_wght.ttf";
     /// The brand typeface's licence, which travels with every copy of it.
     pub const BRAND_LICENSE: &str = "skyward/LexendDeca-OFL.txt";
+    /// The wordmark the startup screen shows while the system comes up,
+    /// scaled to this phone's own width when the ramdisk is built. A ramdisk
+    /// that carries none opens straight to black.
+    pub const STARTUP_LOGO: &str = "skyward/startup_logo.bin";
     /// The folder the wallpapers sit in, each under its own name.
     pub const WALLPAPERS: &str = "skyward/wallpapers";
     /// The wallpaper the desktop is drawn on, of those the ramdisk carries.

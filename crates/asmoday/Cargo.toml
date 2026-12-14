@@ -25,6 +25,7 @@ workspace = true
 # that agreement have to come from one definition.
 [dependencies]
 anyhow = { workspace = true }
+skyward-logo = { path = "../skyward-logo" }
 skyward-sys = { path = "../skyward-sys" }
 
 [target.'cfg(target_os = "android")'.dependencies]

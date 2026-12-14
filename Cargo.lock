@@ -191,6 +191,7 @@ dependencies = [
  "evdev",
  "libc",
  "skyward-kms",
+ "skyward-logo",
  "skyward-sys",
 ]
 
@@ -2650,6 +2651,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "skyward-logo"
+version = "0.6.1"
+dependencies = [
+ "anyhow",
+ "png",
+]
+
+[[package]]
 name = "skyward-lp"
 version = "0.6.1"
 dependencies = [
@@ -2726,6 +2735,7 @@ dependencies = [
  "sha2 0.10.9",
  "skyward-bootimg",
  "skyward-config",
+ "skyward-logo",
  "skyward-programs",
  "tempfile",
  "unpayload",
@@ -2742,6 +2752,7 @@ dependencies = [
  "skyward-config",
  "skyward-info",
  "skyward-install",
+ "skyward-logo",
  "skyward-net",
  "skyward-systems",
  "skyward-ui",

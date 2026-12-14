@@ -156,6 +156,7 @@ jobs:
             --config "devices/$DEVICE.toml" --font resources/fonts/MiSansVF.ttf --mono resources/fonts/KirkMono-Regular.ttf \
             --mono-license resources/fonts/KirkMono-OFL.txt \
             --brand resources/fonts/LexendDeca-VariableFont_wght.ttf --brand-license resources/fonts/LexendDeca-OFL.txt \
+            --logo resources/startup_logo.png \
             --wallpaper resources/wallpapers/desk/starsky.png \
             --wallpaper resources/wallpapers/desk/sunset.png \
             --wallpaper resources/wallpapers/lock/night.png \

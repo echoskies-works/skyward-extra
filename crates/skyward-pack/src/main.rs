@@ -88,6 +88,12 @@ enum Cmd {
         /// desktop draws the one named there, and black if none is given.
         #[arg(long = "wallpaper")]
         wallpapers: Vec<PathBuf>,
+        /// The wordmark the startup screen shows, a PNG. It is scaled to this
+        /// phone's own width here and carried down as the watcher's own rows:
+        /// nothing on the phone decodes a PNG, and a ramdisk built without
+        /// one opens straight to black.
+        #[arg(long)]
+        logo: Option<PathBuf>,
         #[arg(long)]
         out: PathBuf,
     },
@@ -175,6 +181,7 @@ fn main() -> Result<()> {
             brand,
             brand_license,
             wallpapers,
+            logo,
             out,
         } => {
             let size = partition_size(&stock)?;
@@ -186,7 +193,7 @@ fn main() -> Result<()> {
                 anyhow::bail!("{} holds {}, which is not a stock recovery", stock.display(), e.name);
             }
             let read = |p: &PathBuf| std::fs::read(p).with_context(|| format!("read {}", p.display()));
-            skyward_config::DeviceConfig::load(&config)?;
+            let device = skyward_config::DeviceConfig::load(&config)?;
             // init starts the watcher under the name it already knows. The
             // system is a second, independent binary that the watcher exec's;
             // a rebuild of the system leaves the watcher's ELF untouched.
@@ -210,6 +217,15 @@ fn main() -> Result<()> {
             rd.add(paths::MONO_LICENSE, 0o644, read(&mono_license)?)?;
             rd.add(paths::BRAND, 0o644, read(&brand)?)?;
             rd.add(paths::BRAND_LICENSE, 0o644, read(&brand_license)?)?;
+            // The wordmark the startup screen shows. It is drawn once for a
+            // screen far wider than any of them and cut down here, so one
+            // file serves every width there is and no phone has to scale it.
+            if let Some(picture) = &logo {
+                let wide = skyward_logo::fitted_width(device.display.width, device.display.density);
+                let image =
+                    skyward_logo::from_png(&read(picture)?).with_context(|| format!("read the picture {}", picture.display()))?;
+                rd.add(paths::STARTUP_LOGO, 0o644, image.scaled_to_width(wide).encode())?;
+            }
             // The wallpapers, each under the file name it is given as: the
             // desktop draws one of them, and the rest wait for the page
             // that picks among them.

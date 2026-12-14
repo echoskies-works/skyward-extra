@@ -105,6 +105,23 @@ pub fn run() -> Result<()> {
     // anyway, and one of them may be readable in daylight.
     let mut light = Backlight::open().ok();
 
+    // The startup screen, before the fork: the panel is this process's to own
+    // precisely now, and the system has nothing of its own to say yet. It is
+    // shown once, not once a start — the menu's "carry on" comes back through
+    // the loop below, and a wordmark put up again there would read as the
+    // phone booting twice. The picture is let go of before the fork on
+    // purpose: the child opens the panel again to become the system, and a
+    // scanout held here would keep it from the master.
+    match crate::logo::show() {
+        Ok(()) => light_panel(&mut light),
+        // A startup screen that will not come up is worth a line and nothing
+        // more: black is what the panel was going to be anyway, and the system
+        // still has to start.
+        Err(e) => {
+            let _ = skyward_sys::kmsg(&format!("the startup screen would not come up: {e:#}"));
+        }
+    }
+
     loop {
         let forked = Instant::now();
         let (pid, note) = start()?;
