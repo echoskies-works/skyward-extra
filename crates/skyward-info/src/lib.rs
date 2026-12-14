@@ -16,11 +16,10 @@ use std::sync::Mutex;
 pub mod perf;
 
 /// Version of the Skyward release this build sits on, shown on the About
-/// page in brackets.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// This extension's own version, kept beside the Skyward release it sits on.
-pub use skyward_sys::brand::SWEX_VERSION;
+/// page in brackets, and this extension's own version beside it. Both are
+/// defined in `skyward-sys` so the watcher, which cannot depend on this
+/// crate, reads the same values on the startup screen.
+pub use skyward_sys::brand::{SKYWARD_VERSION as VERSION, SWEX_VERSION};
 
 /// The version as the About page says it: this extension's, and in
 /// brackets the Skyward release underneath.

@@ -100,6 +100,25 @@ pub(crate) fn secure_boot() -> SecureBoot {
     })
 }
 
+/// The A/B slot the bootloader says this start came up on.
+///
+/// Only `_a` and `_b` are slots; another value, or no value at all, is
+/// nothing the startup screen prints — the caller leaves the line out.
+fn parse_slot(bootconfig: Option<&str>, cmdline: Option<&str>) -> Option<&'static str> {
+    match value_in(bootconfig, cmdline, "androidboot.slot_suffix") {
+        Some("_a") => Some("_a"),
+        Some("_b") => Some("_b"),
+        _ => None,
+    }
+}
+
+/// Read the slot from the kernel's own files, for the startup screen.
+pub(crate) fn slot_suffix() -> Option<&'static str> {
+    let bootconfig = fs::read_to_string("/proc/bootconfig").ok();
+    let cmdline = fs::read_to_string("/proc/cmdline").ok();
+    parse_slot(bootconfig.as_deref(), cmdline.as_deref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,5 +199,24 @@ androidboot.slot_suffix = "_b"
         assert_eq!(parse(Some(bc), None), SecureBoot::Unknown, "the sku is not the platform");
         let bc = "androidboot.hardware = \"qcom\"\nandroidboot.secureboot.enabled = \"1\"\n";
         assert_eq!(parse(Some(bc), None), SecureBoot::Unknown, "nor is a longer secureboot key");
+    }
+
+    #[test]
+    fn the_slot_is_read_from_either_file() {
+        let bc = "androidboot.slot_suffix = \"_a\"\n";
+        let cmdline = "androidboot.slot_suffix=_b";
+        assert_eq!(parse_slot(Some(bc), Some(cmdline)), Some("_a"), "bootconfig speaks first");
+        assert_eq!(parse_slot(None, Some(cmdline)), Some("_b"));
+        assert_eq!(parse_slot(Some(bc), None), Some("_a"));
+        assert_eq!(parse_slot(Some(ONYX_BOOTCONFIG), None), Some("_b"), "the onyx reading");
+    }
+
+    #[test]
+    fn a_slot_that_is_not_a_or_b_reports_nothing() {
+        assert_eq!(parse_slot(None, None), None);
+        for bad in ["_c", "a", "_", "_A", "", "_a_"] {
+            let bc = format!("androidboot.slot_suffix = \"{bad}\"\n");
+            assert_eq!(parse_slot(Some(&bc), None), None, "{bad:?} is not a slot");
+        }
     }
 }

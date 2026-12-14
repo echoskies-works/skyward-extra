@@ -7,6 +7,10 @@
 //! that prints it on the startup screen — so it lives here, in the one crate
 //! both sides already depend on.
 
+/// The Skyward release this build sits on, inherited from the workspace's
+/// one version field: every crate in the build expands to the same value.
+pub const SKYWARD_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// This extension's own version. It moves on its own schedule: the Skyward
 /// release tracks the upstream version it was last brought up to, which is
 /// a different clock.
@@ -17,9 +21,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_version_has_three_numbers() {
-        let parts: Vec<&str> = SWEX_VERSION.split('.').collect();
-        assert_eq!(parts.len(), 3, "a version reads major.minor.patch, got {SWEX_VERSION}");
-        assert!(parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())), "every part is a number, got {SWEX_VERSION}");
+    fn both_versions_have_three_numbers() {
+        for version in [SKYWARD_VERSION, SWEX_VERSION] {
+            let parts: Vec<&str> = version.split('.').collect();
+            assert_eq!(parts.len(), 3, "a version reads major.minor.patch, got {version}");
+            assert!(parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())), "every part is a number, got {version}");
+        }
     }
 }

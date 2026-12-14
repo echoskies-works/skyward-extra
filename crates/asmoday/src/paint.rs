@@ -227,7 +227,7 @@ fn lines_of(view: View, lang: Lang) -> Vec<Line> {
 /// A sixteenth of the panel clears the hole on the phones this runs on — the
 /// hole sits within the top tenth — and leaves the block reading as "the top
 /// of the page" rather than as something floating in the middle.
-fn top(h: u32) -> i32 {
+pub(crate) fn top(h: u32) -> i32 {
     (h / 16).max(CELL_H) as i32
 }
 

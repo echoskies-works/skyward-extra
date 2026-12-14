@@ -849,14 +849,15 @@ fn main() -> Result<()> {
     ];
     let outside = out.join("asmoday");
     std::fs::create_dir_all(&outside)?;
-    // The startup screen, before anything the system has to say: a picture and
-    // no words, so one serves every reading rather than a pair. It is drawn by
-    // the watcher's own code rather than a second time here, so what the desk
-    // checks is exactly what the phone puts up.
+    // The startup screen, before anything the system has to say: the wordmark
+    // with the build's name and its slot above it, none of it translated, so
+    // one serves every reading rather than a pair. It is drawn by the watcher's
+    // own code rather than a second time here, so what the desk checks is
+    // exactly what the phone puts up.
     let picture = skyward_logo::from_png(&std::fs::read(root.join("resources/startup_logo.png"))?)?;
     let picture = picture.scaled_to_width(skyward_logo::fitted_width(w, cfg.display.density));
     let mut canvas = Canvas::new(w, h);
-    canvas.data.copy_from_slice(&asmoday::logo::render(w, h, &picture).data);
+    canvas.data.copy_from_slice(&asmoday::logo::render(w, h, &picture, Some("_a")).data);
     write_png(&outside.join("00-startup.png"), &canvas)?;
     // Both languages every time, whatever `--lang` says: the panel is the one
     // screen that has to be checked in both at once, since the two differ in
